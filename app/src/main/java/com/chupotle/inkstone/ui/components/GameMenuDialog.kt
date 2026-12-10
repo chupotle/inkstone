@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,9 +45,12 @@ fun GameMenuDialog(
     onSelectPlayerCount: (Int) -> Unit,
     onSelectLayout: (String) -> Unit,
     onSelectStartingLife: (Int) -> Unit,
+    onPickFirstPlayer: () -> Unit,
     onResetGame: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var awaitingResetConfirm by remember { mutableStateOf(false) }
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -98,7 +104,10 @@ fun GameMenuDialog(
                         EInkButton(
                             label = count.toString(),
                             selected = config.playerCount == count,
-                            onClick = { onSelectPlayerCount(count) },
+                            onClick = {
+                                awaitingResetConfirm = false
+                                onSelectPlayerCount(count)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -126,7 +135,10 @@ fun GameMenuDialog(
                         LayoutPreviewOption(
                             layout = layout,
                             selected = config.layoutId == layout.id,
-                            onClick = { onSelectLayout(layout.id) },
+                            onClick = {
+                                awaitingResetConfirm = false
+                                onSelectLayout(layout.id)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -151,7 +163,10 @@ fun GameMenuDialog(
                         EInkButton(
                             label = preset.label,
                             selected = config.startingLife == preset.value,
-                            onClick = { onSelectStartingLife(preset.value) },
+                            onClick = {
+                                awaitingResetConfirm = false
+                                onSelectStartingLife(preset.value)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -160,13 +175,47 @@ fun GameMenuDialog(
 
             HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
 
-            // Primary Reset Action
+            // Pick First Player action
             EInkButton(
-                label = "RESET GAME",
-                selected = true,
-                onClick = onResetGame,
+                label = "PICK FIRST PLAYER",
+                selected = false,
+                onClick = {
+                    awaitingResetConfirm = false
+                    onPickFirstPlayer()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            // Two-tap Reset Confirmation
+            if (!awaitingResetConfirm) {
+                EInkButton(
+                    label = "RESET GAME",
+                    selected = true,
+                    onClick = { awaitingResetConfirm = true },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EInkButton(
+                        label = "CANCEL",
+                        selected = false,
+                        onClick = { awaitingResetConfirm = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EInkButton(
+                        label = "CONFIRM RESET",
+                        selected = true,
+                        onClick = {
+                            awaitingResetConfirm = false
+                            onResetGame()
+                        },
+                        modifier = Modifier.weight(1.6f),
+                    )
+                }
+            }
         }
     }
 }

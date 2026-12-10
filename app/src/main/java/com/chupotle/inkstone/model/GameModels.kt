@@ -33,6 +33,12 @@ data class PlayerState(
     val hasLethalCommanderDamage: Boolean
         get() = totalCommanderDamageMax >= LETHAL_COMMANDER_DAMAGE
 
+    val isLethalLife: Boolean
+        get() = lifeTotal <= 0
+
+    val isLethal: Boolean
+        get() = isLethalLife || hasLethalCommanderDamage
+
     companion object {
         const val LETHAL_COMMANDER_DAMAGE = 21
     }
@@ -53,6 +59,7 @@ data class GameState(
     val isMenuOpen: Boolean = false,
     val commanderDamageTargetId: Int? = null,
     val linkCommanderDamageToLife: Boolean = true,
+    val firstPlayerId: Int? = null,
 ) {
     val activeLayout: TableLayout
         get() = TableLayouts.findById(config.layoutId) ?: TableLayouts.defaultFor(config.playerCount)

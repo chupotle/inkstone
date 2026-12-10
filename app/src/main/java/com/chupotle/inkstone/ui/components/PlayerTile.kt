@@ -60,10 +60,13 @@ fun PlayerTile(
     onAdjustLife: (Int) -> Unit,
     onOpenCommanderDamage: () -> Unit,
     modifier: Modifier = Modifier,
+    isFirstPlayer: Boolean = false,
+    onDismissFirstPlayer: () -> Unit = {},
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
     val headerInteraction = remember(player.id) { MutableInteractionSource() }
     val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
+    val firstPlayerInteraction = remember(player.id) { MutableInteractionSource() }
 
     val nonZeroCmdDamage = remember(player.commanderDamageReceived) {
         player.commanderDamageReceived.entries
@@ -90,6 +93,21 @@ fun PlayerTile(
             val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
             val nameFontSize = (minSide.value * 0.082f).coerceIn(13f, 17f).sp
 
+            // Crisp 1-bit diagonal warning corner slashes when player is at lethal (0 life or 21+ cmd)
+            if (player.isLethal) {
+                LethalCornerMarks(modifier = Modifier.fillMaxSize())
+            }
+
+            // Bold double inner frame when highlighted as First Player
+            if (isFirstPlayer) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(start = 5.dp, top = 5.dp, end = 5.dp, bottom = 18.dp)
+                        .border(width = 2.5.dp, color = EInkPalette.Ink),
+                )
+            }
+
             // Stark 1-bit geometric identity bar along the bottom edge of each seat
             SeatPatternBar(
                 pattern = style.pattern,
@@ -100,6 +118,7 @@ fun PlayerTile(
             )
 
             // Two full-height tap halves: left = subtract (-1 tap / -5 long-press), right = add (+1 / +5)
+            // Always kept interactive (even when lethal) for Platinum Angel / Lich's Mastery / undo.
             Row(modifier = Modifier.fillMaxSize()) {
                 val minusInteraction = remember(player.id) { MutableInteractionSource() }
                 val plusInteraction = remember(player.id) { MutableInteractionSource() }
@@ -218,37 +237,101 @@ fun PlayerTile(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // High-contrast inverted badge for pending delta; reserves steady height when idle
+                // Status slot below life total: pending delta takes priority, then First Player, then Lethal flag
                 val hasDelta = player.pendingDelta != 0
-                val deltaText = when {
-                    player.pendingDelta > 0 -> "+${player.pendingDelta}"
-                    player.pendingDelta < 0 -> "${player.pendingDelta}"
-                    else -> " "
-                }
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (hasDelta) {
-                                Modifier
-                                    .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 10.dp, vertical = 2.dp)
-                            } else {
-                                Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
-                            }
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = deltaText,
-                        style = TextStyle(
-                            fontFamily = InkstoneFonts.Display,
-                            fontWeight = FontWeight.Black,
-                            fontSize = deltaFontSize,
-                            fontFeatureSettings = "tnum",
-                            color = if (hasDelta) EInkPalette.Paper else EInkPalette.Ink,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
+                when {
+                    hasDelta -> {
+                        val deltaText = if (player.pendingDelta > 0) "+${player.pendingDelta}" else "${player.pendingDelta}"
+                        Box(
+                            modifier = Modifier
+                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .padding(horizontal = 10.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = deltaText,
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Display,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = deltaFontSize,
+                                    fontFeatureSettings = "tnum",
+                                    color = EInkPalette.Paper,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    isFirstPlayer -> {
+                        Box(
+                            modifier = Modifier
+                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .clickable(
+                                    interactionSource = firstPlayerInteraction,
+                                    indication = null,
+                                    onClick = onDismissFirstPlayer,
+                                )
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "GOES FIRST",
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Heading,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.2.sp,
+                                    color = EInkPalette.Paper,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    player.isLethal -> {
+                        val lethalLabel = when {
+                            player.isLethalLife && player.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
+                            player.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
+                            else -> "LETHAL · 0 LIFE"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .padding(horizontal = 10.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = lethalLabel,
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Heading,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp,
+                                    letterSpacing = 1.sp,
+                                    color = EInkPalette.Paper,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    else -> {
+                        // Reserve steady vertical height so the life numeral never jumps
+                        Box(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = " ",
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Display,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = deltaFontSize,
+                                    color = EInkPalette.Ink,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
                 }
             }
 
@@ -487,6 +570,34 @@ internal fun SeatPatternBar(
                     x += spacing
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LethalCornerMarks(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.clipToBounds()) {
+        val w = size.width
+        val corner = 26.dp.toPx()
+        val stroke = 3.dp.toPx()
+        val step = 8.dp.toPx()
+
+        // Top-left & top-right 1-bit diagonal warning corner slashes
+        var d = step
+        while (d <= corner) {
+            drawLine(
+                color = EInkPalette.Ink,
+                start = Offset(0f, d),
+                end = Offset(d, 0f),
+                strokeWidth = stroke,
+            )
+            drawLine(
+                color = EInkPalette.Ink,
+                start = Offset(w - d, 0f),
+                end = Offset(w, d),
+                strokeWidth = stroke,
+            )
+            d += step
         }
     }
 }

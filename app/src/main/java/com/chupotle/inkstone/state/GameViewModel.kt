@@ -1,6 +1,7 @@
 package com.chupotle.inkstone.state
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.chupotle.inkstone.model.CommanderSource
 import com.chupotle.inkstone.model.GameState
@@ -12,20 +13,30 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 
 class GameViewModel(
+    private val store: GameStateStore? = null,
     private val pendingDeltaClearDelayMs: Long = DEFAULT_PENDING_DELTA_CLEAR_MS,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(GameState())
+    private val _state = MutableStateFlow(store?.load() ?: GameState())
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val pendingClearJobs = mutableMapOf<Int, Job>()
 
+    private inline fun updateAndPersist(transform: (GameState) -> GameState) {
+        var updated: GameState? = null
+        _state.update { current ->
+            transform(current).also { updated = it }
+        }
+        updated?.let { store?.save(it) }
+    }
+
     fun adjustLife(playerId: Int, delta: Int) {
         if (delta == 0) return
 
-        _state.update { current ->
+        updateAndPersist { current ->
             current.copy(
                 players = current.players.map { player ->
                     if (player.id == playerId) {
@@ -36,7 +47,8 @@ class GameViewModel(
                     } else {
                         player
                     }
-                }
+                },
+                firstPlayerId = null,
             )
         }
 
@@ -63,6 +75,26 @@ class GameViewModel(
         }
     }
 
+    fun pickFirstPlayer(selectedId: Int? = null) {
+        updateAndPersist { current ->
+            val count = current.players.size
+            if (count == 0) {
+                current
+            } else {
+                val picked = selectedId?.coerceIn(0, count - 1) ?: Random.nextInt(count)
+                current.copy(
+                    firstPlayerId = picked,
+                    isMenuOpen = false,
+                    commanderDamageTargetId = null,
+                )
+            }
+        }
+    }
+
+    fun clearFirstPlayer() {
+        updateAndPersist { it.copy(firstPlayerId = null) }
+    }
+
     fun openCommanderDamage(targetPlayerId: Int) {
         _state.update { current ->
             if (current.players.none { it.id == targetPlayerId }) {
@@ -81,11 +113,11 @@ class GameViewModel(
     }
 
     fun toggleLinkCommanderDamageToLife() {
-        _state.update { it.copy(linkCommanderDamageToLife = !it.linkCommanderDamageToLife) }
+        updateAndPersist { it.copy(linkCommanderDamageToLife = !it.linkCommanderDamageToLife) }
     }
 
     fun togglePartnerCommander(playerId: Int) {
-        _state.update { current ->
+        updateAndPersist { current ->
             current.copy(
                 players = current.players.map { player ->
                     if (player.id == playerId) {
@@ -106,13 +138,13 @@ class GameViewModel(
     ) {
         if (delta == 0) return
 
-        _state.update { current ->
-            val target = current.players.firstOrNull { it.id == targetPlayerId } ?: return@update current
+        updateAndPersist { current ->
+            val target = current.players.firstOrNull { it.id == targetPlayerId } ?: return@updateAndPersist current
             val source = CommanderSource(attackerId = attackerId, isPartner = isPartner)
             val previous = target.commanderDamageReceived[source] ?: 0
             val updated = (previous + delta).coerceAtLeast(0)
             val appliedDelta = updated - previous
-            if (appliedDelta == 0) return@update current
+            if (appliedDelta == 0) return@updateAndPersist current
 
             val updatedMap = target.commanderDamageReceived.toMutableMap().apply {
                 if (updated == 0) {
@@ -138,7 +170,8 @@ class GameViewModel(
                     } else {
                         player
                     }
-                }
+                },
+                firstPlayerId = null,
             )
         }
     }
@@ -147,7 +180,7 @@ class GameViewModel(
         if (playerCount !in TableLayouts.supportedPlayerCounts) return
         cancelAllPendingJobs()
 
-        _state.update { current ->
+        updateAndPersist { current ->
             val newLayout = TableLayouts.defaultFor(playerCount)
             val newConfig = current.config.copy(
                 playerCount = playerCount,
@@ -157,13 +190,14 @@ class GameViewModel(
                 config = newConfig,
                 players = GameState.createInitialPlayers(playerCount, newConfig.startingLife),
                 commanderDamageTargetId = null,
+                firstPlayerId = null,
             )
         }
     }
 
     fun setLayout(layoutId: String) {
         val layout = TableLayouts.findById(layoutId) ?: return
-        _state.update { current ->
+        updateAndPersist { current ->
             if (layout.playerCount != current.config.playerCount) {
                 current
             } else {
@@ -176,19 +210,20 @@ class GameViewModel(
         if (startingLife <= 0) return
         cancelAllPendingJobs()
 
-        _state.update { current ->
+        updateAndPersist { current ->
             val newConfig = current.config.copy(startingLife = startingLife)
             current.copy(
                 config = newConfig,
                 players = GameState.createInitialPlayers(newConfig.playerCount, startingLife),
                 commanderDamageTargetId = null,
+                firstPlayerId = null,
             )
         }
     }
 
     fun resetGame() {
         cancelAllPendingJobs()
-        _state.update { current ->
+        updateAndPersist { current ->
             current.copy(
                 players = GameState.createInitialPlayers(
                     count = current.config.playerCount,
@@ -196,6 +231,7 @@ class GameViewModel(
                 ),
                 isMenuOpen = false,
                 commanderDamageTargetId = null,
+                firstPlayerId = null,
             )
         }
     }
@@ -207,6 +243,13 @@ class GameViewModel(
     private fun cancelAllPendingJobs() {
         pendingClearJobs.values.forEach { it.cancel() }
         pendingClearJobs.clear()
+    }
+
+    class Factory(private val store: GameStateStore) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return GameViewModel(store = store) as T
+        }
     }
 
     companion object {

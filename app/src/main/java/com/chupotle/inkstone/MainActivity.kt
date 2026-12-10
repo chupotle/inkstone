@@ -9,12 +9,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.chupotle.inkstone.state.GameViewModel
+import com.chupotle.inkstone.state.SharedPreferencesGameStateStore
 import com.chupotle.inkstone.ui.GameBoardScreen
 import com.chupotle.inkstone.ui.theme.EInkTheme
 
 class MainActivity : ComponentActivity() {
 
-    private val gameViewModel: GameViewModel by viewModels()
+    private val gameViewModel: GameViewModel by viewModels {
+        GameViewModel.Factory(SharedPreferencesGameStateStore(applicationContext))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

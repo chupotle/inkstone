@@ -104,4 +104,55 @@ class GameViewModelTest {
         vm.closeCommanderDamage()
         assertEquals(null, vm.state.value.commanderDamageTargetId)
     }
+
+    @Test
+    fun pickFirstPlayerSetsAndClearsOnFirstLifeAdjustment() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        vm.setMenuOpen(true)
+
+        vm.pickFirstPlayer(selectedId = 2)
+        assertEquals(2, vm.state.value.firstPlayerId)
+        assertFalse(vm.state.value.isMenuOpen)
+
+        vm.adjustLife(playerId = 0, delta = -1)
+        assertEquals(null, vm.state.value.firstPlayerId)
+    }
+
+    @Test
+    fun lethalFlagsTriggerAtZeroLifeOrTwentyOneCommanderDamageWithoutBlockingEdits() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        vm.adjustLife(playerId = 0, delta = -40)
+
+        assertTrue(vm.state.value.players[0].isLethalLife)
+        assertTrue(vm.state.value.players[0].isLethal)
+
+        // Still editable for Platinum Angel / undo
+        vm.adjustLife(playerId = 0, delta = 5)
+        assertEquals(5, vm.state.value.players[0].lifeTotal)
+        assertFalse(vm.state.value.players[0].isLethal)
+    }
+
+    @Test
+    fun viewModelPersistsAndRestoresAcrossRestarts() {
+        val fakeStore = object : com.chupotle.inkstone.state.GameStateStore {
+            var saved: com.chupotle.inkstone.model.GameState? = null
+            override fun load(): com.chupotle.inkstone.model.GameState? = saved
+            override fun save(state: com.chupotle.inkstone.model.GameState) {
+                saved = state
+            }
+        }
+
+        val vm1 = GameViewModel(store = fakeStore, pendingDeltaClearDelayMs = 0L)
+        vm1.setPlayerCount(3)
+        vm1.adjustLife(playerId = 1, delta = -12)
+        vm1.adjustCommanderDamage(targetPlayerId = 2, attackerId = 0, delta = 8)
+
+        // Simulate app restart with a fresh ViewModel backed by the same store
+        val vm2 = GameViewModel(store = fakeStore, pendingDeltaClearDelayMs = 0L)
+        val restored = vm2.state.value
+        assertEquals(3, restored.config.playerCount)
+        assertEquals(28, restored.players[1].lifeTotal)
+        assertEquals(8, restored.players[2].commanderDamageFrom(0))
+        assertEquals(32, restored.players[2].lifeTotal)
+    }
 }

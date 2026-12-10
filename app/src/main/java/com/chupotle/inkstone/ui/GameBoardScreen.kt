@@ -55,8 +55,10 @@ fun GameBoardScreen(
                     PlayerTile(
                         player = player,
                         rotation = seat.rotation,
+                        isFirstPlayer = state.firstPlayerId == player.id,
                         onAdjustLife = { delta -> viewModel.adjustLife(player.id, delta) },
                         onOpenCommanderDamage = { viewModel.openCommanderDamage(player.id) },
+                        onDismissFirstPlayer = viewModel::clearFirstPlayer,
                         modifier = tileModifier,
                     )
                 }
@@ -115,6 +117,7 @@ fun GameBoardScreen(
             onSelectPlayerCount = viewModel::setPlayerCount,
             onSelectLayout = viewModel::setLayout,
             onSelectStartingLife = viewModel::setStartingLife,
+            onPickFirstPlayer = viewModel::pickFirstPlayer,
             onResetGame = viewModel::resetGame,
             onDismiss = { viewModel.setMenuOpen(false) },
         )
