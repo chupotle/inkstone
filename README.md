@@ -10,7 +10,7 @@
 
 ## Download
 
-Grab the latest debug APK directly from [`builds/inkstone-v0.1.0-alpha-debug.apk`](builds/inkstone-v0.1.0-alpha-debug.apk) to sideload onto your Android e-ink device.
+Grab the latest automated debug APK from [**GitHub Releases**](https://github.com/chupotle/inkstone/releases) (`latest` prerelease on every push to `main`, or versioned `v*` releases) to sideload onto your Android e-ink device.
 
 ## E-Ink Design Principles
 
