@@ -61,9 +61,12 @@ fun PlayerTile(
     onOpenCommanderDamage: () -> Unit,
     modifier: Modifier = Modifier,
     isFirstPlayer: Boolean = false,
+    colorModeEnabled: Boolean = false,
     onDismissFirstPlayer: () -> Unit = {},
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
+    val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
+    val barBg = if (colorModeEnabled) style.tintAccent else EInkPalette.Paper
     val headerInteraction = remember(player.id) { MutableInteractionSource() }
     val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
     val firstPlayerInteraction = remember(player.id) { MutableInteractionSource() }
@@ -76,7 +79,7 @@ fun PlayerTile(
 
     Box(
         modifier = modifier
-            .background(EInkPalette.Paper)
+            .background(tileBg)
             .border(width = 2.dp, color = EInkPalette.Ink),
         contentAlignment = Alignment.Center,
     ) {
@@ -111,6 +114,7 @@ fun PlayerTile(
             // Stark 1-bit geometric identity bar along the bottom edge of each seat
             SeatPatternBar(
                 pattern = style.pattern,
+                backgroundColor = barBg,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
@@ -461,10 +465,11 @@ internal fun SeatEmblemMark(
 internal fun SeatPatternBar(
     pattern: SeatPattern,
     modifier: Modifier = Modifier,
+    backgroundColor: Color = EInkPalette.Paper,
 ) {
     Canvas(
         modifier = modifier
-            .background(EInkPalette.Paper)
+            .background(backgroundColor)
             .clipToBounds(),
     ) {
         val w = size.width

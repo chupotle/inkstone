@@ -186,13 +186,16 @@ fun CommanderDamageAttackerTile(
     onAdjustDamage: (isPartner: Boolean, delta: Int) -> Unit,
     onTogglePartner: () -> Unit,
     modifier: Modifier = Modifier,
+    colorModeEnabled: Boolean = false,
 ) {
     val style = remember(attacker.id) { PlayerStyles.forSeat(attacker.id) }
+    val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
+    val barBg = if (colorModeEnabled) style.tintAccent else EInkPalette.Paper
     val partnerInteraction = remember(attacker.id) { MutableInteractionSource() }
 
     Box(
         modifier = modifier
-            .background(EInkPalette.Paper)
+            .background(tileBg)
             .border(width = 2.dp, color = EInkPalette.Ink),
         contentAlignment = Alignment.Center,
     ) {
@@ -207,6 +210,7 @@ fun CommanderDamageAttackerTile(
             // Bottom seat pattern bar stays visible for spatial continuity
             SeatPatternBar(
                 pattern = style.pattern,
+                backgroundColor = barBg,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()

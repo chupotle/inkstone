@@ -56,6 +56,7 @@ fun GameBoardScreen(
                         player = player,
                         rotation = seat.rotation,
                         isFirstPlayer = state.firstPlayerId == player.id,
+                        colorModeEnabled = state.colorModeEnabled,
                         onAdjustLife = { delta -> viewModel.adjustLife(player.id, delta) },
                         onOpenCommanderDamage = { viewModel.openCommanderDamage(player.id) },
                         onDismissFirstPlayer = viewModel::clearFirstPlayer,
@@ -79,6 +80,7 @@ fun GameBoardScreen(
                         attacker = player,
                         target = cmdTarget,
                         rotation = seat.rotation,
+                        colorModeEnabled = state.colorModeEnabled,
                         onAdjustDamage = { isPartner, delta ->
                             viewModel.adjustCommanderDamage(
                                 targetPlayerId = cmdTarget.id,
@@ -114,9 +116,11 @@ fun GameBoardScreen(
     if (state.isMenuOpen) {
         GameMenuDialog(
             config = state.config,
+            colorModeEnabled = state.colorModeEnabled,
             onSelectPlayerCount = viewModel::setPlayerCount,
             onSelectLayout = viewModel::setLayout,
             onSelectStartingLife = viewModel::setStartingLife,
+            onSetColorModeEnabled = viewModel::setColorModeEnabled,
             onPickFirstPlayer = viewModel::pickFirstPlayer,
             onResetGame = viewModel::resetGame,
             onDismiss = { viewModel.setMenuOpen(false) },

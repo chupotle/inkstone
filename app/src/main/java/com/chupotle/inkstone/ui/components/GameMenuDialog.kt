@@ -42,9 +42,11 @@ import com.chupotle.inkstone.ui.theme.InkstoneFonts
 @Composable
 fun GameMenuDialog(
     config: GameConfig,
+    colorModeEnabled: Boolean,
     onSelectPlayerCount: (Int) -> Unit,
     onSelectLayout: (String) -> Unit,
     onSelectStartingLife: (Int) -> Unit,
+    onSetColorModeEnabled: (Boolean) -> Unit,
     onPickFirstPlayer: () -> Unit,
     onResetGame: () -> Unit,
     onDismiss: () -> Unit,
@@ -170,6 +172,41 @@ fun GameMenuDialog(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                }
+            }
+
+            // Display Mode Toggle (defaults to B&W for e-ink)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "DISPLAY",
+                    fontFamily = InkstoneFonts.Heading,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    color = EInkPalette.Ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EInkButton(
+                        label = "B&W (E-INK)",
+                        selected = !colorModeEnabled,
+                        onClick = {
+                            awaitingResetConfirm = false
+                            onSetColorModeEnabled(false)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EInkButton(
+                        label = "COLOR TINTS",
+                        selected = colorModeEnabled,
+                        onClick = {
+                            awaitingResetConfirm = false
+                            onSetColorModeEnabled(true)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 

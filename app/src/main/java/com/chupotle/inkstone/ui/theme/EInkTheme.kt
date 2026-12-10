@@ -64,22 +64,60 @@ data class PlayerStyle(
     val pattern: SeatPattern,
     val emblem: SeatEmblem,
     val invertedHeader: Boolean,
+    val tintBackground: Color,
+    val tintAccent: Color,
 )
 
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
-        // Seat 1 — Solid black band + solid inverted header
-        PlayerStyle(pattern = SeatPattern.SOLID, emblem = SeatEmblem.DIAMOND, invertedHeader = true),
-        // Seat 2 — Crisp diagonal stripes + outlined white header
-        PlayerStyle(pattern = SeatPattern.DIAGONAL_STRIPE, emblem = SeatEmblem.CIRCLE, invertedHeader = false),
-        // Seat 3 — Bold checkerboard + outlined white header (alternates vertically with Seat 1)
-        PlayerStyle(pattern = SeatPattern.CHECKER, emblem = SeatEmblem.TRIANGLE, invertedHeader = false),
-        // Seat 4 — Bold double ink rule + solid inverted header (alternates with Seats 2 & 3)
-        PlayerStyle(pattern = SeatPattern.DOUBLE_RULE, emblem = SeatEmblem.SQUARE, invertedHeader = true),
-        // Seat 5 — Crisp crosshatch lattice + solid inverted header
-        PlayerStyle(pattern = SeatPattern.CROSSHATCH, emblem = SeatEmblem.PLUS, invertedHeader = true),
-        // Seat 6 — Bold dot row + outlined white header
-        PlayerStyle(pattern = SeatPattern.DOTS, emblem = SeatEmblem.RING, invertedHeader = false),
+        // Seat 1 — Plains / Warm Ivory
+        PlayerStyle(
+            pattern = SeatPattern.SOLID,
+            emblem = SeatEmblem.DIAMOND,
+            invertedHeader = true,
+            tintBackground = Color(0xFFF7F2E4),
+            tintAccent = Color(0xFFE3D5B0),
+        ),
+        // Seat 2 — Island / Pale Sky
+        PlayerStyle(
+            pattern = SeatPattern.DIAGONAL_STRIPE,
+            emblem = SeatEmblem.CIRCLE,
+            invertedHeader = false,
+            tintBackground = Color(0xFFDFF0F8),
+            tintAccent = Color(0xFFB2D6EA),
+        ),
+        // Seat 3 — Mountain / Pale Terracotta
+        PlayerStyle(
+            pattern = SeatPattern.CHECKER,
+            emblem = SeatEmblem.TRIANGLE,
+            invertedHeader = false,
+            tintBackground = Color(0xFFF8E5DF),
+            tintAccent = Color(0xFFE5BFB3),
+        ),
+        // Seat 4 — Forest / Pale Sage
+        PlayerStyle(
+            pattern = SeatPattern.DOUBLE_RULE,
+            emblem = SeatEmblem.SQUARE,
+            invertedHeader = true,
+            tintBackground = Color(0xFFE5F3E2),
+            tintAccent = Color(0xFFB8D9B0),
+        ),
+        // Seat 5 — Swamp / Pale Lavender
+        PlayerStyle(
+            pattern = SeatPattern.CROSSHATCH,
+            emblem = SeatEmblem.PLUS,
+            invertedHeader = true,
+            tintBackground = Color(0xFFEDE4F6),
+            tintAccent = Color(0xFFCBB9E3),
+        ),
+        // Seat 6 — Artifact / Cool Mist
+        PlayerStyle(
+            pattern = SeatPattern.DOTS,
+            emblem = SeatEmblem.RING,
+            invertedHeader = false,
+            tintBackground = Color(0xFFE9EEF0),
+            tintAccent = Color(0xFFC5D2D8),
+        ),
     )
 
     fun forSeat(seatIndex: Int): PlayerStyle =

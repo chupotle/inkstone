@@ -28,6 +28,7 @@ object GameStateCodec {
         sb.appendLine("layoutId=${state.config.layoutId}")
         sb.appendLine("linkCmdToLife=${state.linkCommanderDamageToLife}")
         sb.appendLine("firstPlayerId=${state.firstPlayerId ?: -1}")
+        sb.appendLine("colorModeEnabled=${state.colorModeEnabled}")
 
         state.players.forEach { player ->
             val cmdEncoded = player.commanderDamageReceived.entries
@@ -64,6 +65,7 @@ object GameStateCodec {
         val linkCmd = entries["linkCmdToLife"]?.toBooleanStrictOrNull() ?: true
         val firstPlayerId = entries["firstPlayerId"]?.toIntOrNull()
             ?.takeIf { it in 0 until playerCount }
+        val colorModeEnabled = entries["colorModeEnabled"]?.toBooleanStrictOrNull() ?: false
 
         val players = (0 until playerCount).map { id ->
             val encoded = entries["player.$id"]
@@ -93,6 +95,7 @@ object GameStateCodec {
             players = players,
             linkCommanderDamageToLife = linkCmd,
             firstPlayerId = firstPlayerId,
+            colorModeEnabled = colorModeEnabled,
         )
     }
 

@@ -116,6 +116,10 @@ class GameViewModel(
         updateAndPersist { it.copy(linkCommanderDamageToLife = !it.linkCommanderDamageToLife) }
     }
 
+    fun setColorModeEnabled(enabled: Boolean) {
+        updateAndPersist { it.copy(colorModeEnabled = enabled) }
+    }
+
     fun togglePartnerCommander(playerId: Int) {
         updateAndPersist { current ->
             current.copy(

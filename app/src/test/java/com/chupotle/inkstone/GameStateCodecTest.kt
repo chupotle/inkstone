@@ -41,6 +41,7 @@ class GameStateCodecTest {
             commanderDamageTargetId = 0, // transient
             linkCommanderDamageToLife = false,
             firstPlayerId = 3,
+            colorModeEnabled = true,
         )
 
         val encoded = GameStateCodec.encode(original)
@@ -51,6 +52,7 @@ class GameStateCodecTest {
         assertEquals("5p_three_two", decoded.config.layoutId)
         assertFalse(decoded.linkCommanderDamageToLife)
         assertEquals(3, decoded.firstPlayerId)
+        assertTrue(decoded.colorModeEnabled)
 
         // Transient fields reset cleanly
         assertFalse(decoded.isMenuOpen)
