@@ -19,6 +19,32 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine release version
+        id: version
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            git fetch --tags --force
+            LAST_PATCH=$(git tag -l "v0.1.*" \
+              | sed -E 's/^v0\.1\.([0-9]+)$/\1/' \
+              | grep -E '^[0-9]+$' \
+              | sort -n \
+              | tail -n 1 || true)
+            if [[ -z "${LAST_PATCH}" ]]; then
+              NEXT_PATCH=0
+            else
+              NEXT_PATCH=$((LAST_PATCH + 1))
+            fi
+            TAG="v0.1.${NEXT_PATCH}"
+          fi
+          APK_NAME="inkstone-${TAG}-debug.apk"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: ${TAG}"
 
       - name: Set up JDK 21
         uses: actions/setup-java@v5
@@ -35,48 +61,25 @@ jobs:
           ./gradlew testDebugUnitTest assembleDebug
 
       - name: Prepare APK artifact
-        id: apk
+        env:
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            TAG="${GITHUB_REF_NAME}"
-            APK_NAME="inkstone-${TAG}-debug.apk"
-          else
-            TAG="latest"
-            APK_NAME="inkstone-latest-debug.apk"
-          fi
           cp app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.apk.outputs.apk_name }}
-          path: ${{ steps.apk.outputs.apk_name }}
+          name: ${{ steps.version.outputs.apk_name }}
+          path: ${{ steps.version.outputs.apk_name }}
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.apk.outputs.tag }}
-          APK_NAME: ${{ steps.apk.outputs.apk_name }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
-          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
-            gh release create "${TAG}" "${APK_NAME}" \
-              --title "Inkstone ${TAG}" \
-              --generate-notes
-          else
-            SHORT_SHA="${GITHUB_SHA::7}"
-            NOTES="Automated build from \`main\` (\`${SHORT_SHA}\`). Download \`${APK_NAME}\` below to sideload onto your Android e-ink device."
-            if gh release view "${TAG}" >/dev/null 2>&1; then
-              gh release edit "${TAG}" \
-                --title "Inkstone Latest (main)" \
-                --notes "${NOTES}" \
-                --prerelease
-              gh release upload "${TAG}" "${APK_NAME}" --clobber
-            else
-              gh release create "${TAG}" "${APK_NAME}" \
-                --title "Inkstone Latest (main)" \
-                --notes "${NOTES}" \
-                --prerelease
-            fi
-          fi
+          gh release create "${TAG}" "${APK_NAME}" \
+            --target "${GITHUB_SHA}" \
+            --title "Inkstone ${TAG}" \
+            --generate-notes \
+            --latest
