@@ -1,6 +1,16 @@
-# Inkstone
+<p align="center">
+  <img src="assets/inkstone-icon.png" alt="Inkstone icon" width="128" />
+</p>
 
-An Android Magic: The Gathering Commander life tracker inspired by Lotus, designed specifically for monochrome e-ink displays (such as the Boox Go 7 B&W).
+<h1 align="center">Inkstone</h1>
+
+<p align="center">
+  An Android Magic: The Gathering Commander life tracker inspired by Lotus, designed specifically for monochrome e-ink displays (such as the Boox Go 7 B&W).
+</p>
+
+## Download
+
+Grab the latest debug APK directly from [`builds/inkstone-v0.1.0-alpha-debug.apk`](builds/inkstone-v0.1.0-alpha-debug.apk) to sideload onto your Android e-ink device.
 
 ## E-Ink Design Principles
 
