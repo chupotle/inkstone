@@ -1,0 +1,251 @@
+package com.chupotle.inkstone.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.chupotle.inkstone.model.GameConfig
+import com.chupotle.inkstone.model.StartingLifePreset
+import com.chupotle.inkstone.model.TableLayout
+import com.chupotle.inkstone.model.TableLayouts
+import com.chupotle.inkstone.ui.theme.EInkPalette
+
+@Composable
+fun GameMenuDialog(
+    config: GameConfig,
+    onSelectPlayerCount: (Int) -> Unit,
+    onSelectLayout: (String) -> Unit,
+    onSelectStartingLife: (Int) -> Unit,
+    onResetGame: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .background(EInkPalette.Paper, shape = RoundedCornerShape(4.dp))
+                .border(2.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "INKSTONE",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Black,
+                    letterSpacing = 2.sp,
+                    color = EInkPalette.Ink,
+                )
+                EInkButton(
+                    label = "CLOSE",
+                    selected = false,
+                    onClick = onDismiss,
+                )
+            }
+
+            HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
+
+            // Player Count Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "PLAYERS",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = EInkPalette.Ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TableLayouts.supportedPlayerCounts.forEach { count ->
+                        EInkButton(
+                            label = count.toString(),
+                            selected = config.playerCount == count,
+                            onClick = { onSelectPlayerCount(count) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            // Seating Layout Selector
+            val availableLayouts = remember(config.playerCount) {
+                TableLayouts.forPlayerCount(config.playerCount)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "SEATING LAYOUT",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = EInkPalette.Ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    availableLayouts.forEach { layout ->
+                        LayoutPreviewOption(
+                            layout = layout,
+                            selected = config.layoutId == layout.id,
+                            onClick = { onSelectLayout(layout.id) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            // Starting Life Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "STARTING LIFE",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = EInkPalette.Ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StartingLifePreset.entries.forEach { preset ->
+                        EInkButton(
+                            label = preset.label,
+                            selected = config.startingLife == preset.value,
+                            onClick = { onSelectStartingLife(preset.value) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
+
+            // Primary Reset Action
+            EInkButton(
+                label = "RESET GAME",
+                selected = true,
+                onClick = onResetGame,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun EInkButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (selected) EInkPalette.Ink else EInkPalette.Paper
+    val fg = if (selected) EInkPalette.Paper else EInkPalette.Ink
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .background(bg, shape = RoundedCornerShape(2.dp))
+            .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+        )
+    }
+}
+
+@Composable
+private fun LayoutPreviewOption(
+    layout: TableLayout,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val bg = if (selected) EInkPalette.Ink else EInkPalette.Paper
+    val fg = if (selected) EInkPalette.Paper else EInkPalette.Ink
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Column(
+        modifier = modifier
+            .background(bg, shape = RoundedCornerShape(2.dp))
+            .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Canvas(modifier = Modifier.size(width = 36.dp, height = 48.dp)) {
+            val stroke = 1.5.dp.toPx()
+            layout.seats.forEach { seat ->
+                drawRect(
+                    color = fg,
+                    topLeft = Offset(
+                        x = seat.leftFraction * size.width,
+                        y = seat.topFraction * size.height,
+                    ),
+                    size = Size(
+                        width = seat.widthFraction * size.width,
+                        height = seat.heightFraction * size.height,
+                    ),
+                    style = Stroke(width = stroke),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = layout.name,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            maxLines = 1,
+        )
+    }
+}
