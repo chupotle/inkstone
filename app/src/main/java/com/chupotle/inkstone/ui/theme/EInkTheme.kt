@@ -16,65 +16,47 @@ import androidx.compose.ui.unit.sp
 object EInkPalette {
     val Paper = Color(0xFFFFFFFF)
     val Ink = Color(0xFF000000)
-    // Used sparingly for secondary borders/indicators while staying sharp on 16-level e-ink
-    val InkMuted = Color(0xFF333333)
 }
 
 /**
- * Light, high-contrast e-ink friendly tint for a player seat.
+ * Pure 1-bit (black & white) geometric fill patterns for player seat identity bars.
  *
- * Ordered so adjacent seats in 2–6 player layouts alternate luminance on monochrome e-ink
- * (e.g. Boox Go 7 B&W) while offering subtle MTG-inspired pastel splashes on color panels.
- * Every background retains >15:1 contrast with pure black (#000000) ink.
+ * Avoids mid-grays and pastels that dither or wash out on Carta 1300 / Boox fast refresh
+ * modes (A2/Speed/DU), keeping every seat unmistakable from across the table.
  */
-data class PlayerTint(
-    val background: Color,
-    val accent: Color,
+enum class SeatPattern {
+    SOLID,
+    DIAGONAL_STRIPE,
+    CHECKER,
+    DOUBLE_RULE,
+    CROSSHATCH,
+    DOTS,
+}
+
+data class PlayerStyle(
+    val pattern: SeatPattern,
     val emblem: String,
+    val invertedHeader: Boolean,
 )
 
-object PlayerTints {
-    val seatTints: List<PlayerTint> = listOf(
-        // Seat 1 — Pure Paper + Stone Slate accent
-        PlayerTint(
-            background = Color(0xFFFFFFFF),
-            accent = Color(0xFFD6D6D6),
-            emblem = "◆",
-        ),
-        // Seat 2 — Pale Sky (Island)
-        PlayerTint(
-            background = Color(0xFFDFECF4),
-            accent = Color(0xFFB3CFE0),
-            emblem = "●",
-        ),
-        // Seat 3 — Pale Terracotta/Rose (Mountain)
-        PlayerTint(
-            background = Color(0xFFF3E2DC),
-            accent = Color(0xFFE0BEB2),
-            emblem = "▲",
-        ),
-        // Seat 4 — Pale Sage (Forest)
-        PlayerTint(
-            background = Color(0xFFEDF5EA),
-            accent = Color(0xFFBDD6B6),
-            emblem = "■",
-        ),
-        // Seat 5 — Pale Lavender (Swamp)
-        PlayerTint(
-            background = Color(0xFFE9E2F2),
-            accent = Color(0xFFC9BCE0),
-            emblem = "✦",
-        ),
-        // Seat 6 — Warm Parchment (Plains/Artifact)
-        PlayerTint(
-            background = Color(0xFFF6F1DF),
-            accent = Color(0xFFE0D4AF),
-            emblem = "✚",
-        ),
+object PlayerStyles {
+    val seatStyles: List<PlayerStyle> = listOf(
+        // Seat 1 — Solid black band + solid inverted header
+        PlayerStyle(pattern = SeatPattern.SOLID, emblem = "◆", invertedHeader = true),
+        // Seat 2 — Crisp diagonal stripes + outlined white header
+        PlayerStyle(pattern = SeatPattern.DIAGONAL_STRIPE, emblem = "●", invertedHeader = false),
+        // Seat 3 — Bold checkerboard + outlined white header (alternates vertically with Seat 1)
+        PlayerStyle(pattern = SeatPattern.CHECKER, emblem = "▲", invertedHeader = false),
+        // Seat 4 — Bold double ink rule + solid inverted header (alternates with Seats 2 & 3)
+        PlayerStyle(pattern = SeatPattern.DOUBLE_RULE, emblem = "■", invertedHeader = true),
+        // Seat 5 — Crisp crosshatch lattice + solid inverted header
+        PlayerStyle(pattern = SeatPattern.CROSSHATCH, emblem = "✦", invertedHeader = true),
+        // Seat 6 — Bold dot row + outlined white header
+        PlayerStyle(pattern = SeatPattern.DOTS, emblem = "✚", invertedHeader = false),
     )
 
-    fun forSeat(seatIndex: Int): PlayerTint =
-        seatTints[seatIndex.mod(seatTints.size)]
+    fun forSeat(seatIndex: Int): PlayerStyle =
+        seatStyles[seatIndex.mod(seatStyles.size)]
 }
 
 private val EInkColorScheme = lightColorScheme(
@@ -121,7 +103,7 @@ private val EInkTypography = Typography(
 )
 
 /**
- * Pure high-contrast, zero-ripple Material 3 theme tuned for e-ink panels.
+ * Pure 1-bit high-contrast, zero-ripple Material 3 theme tuned for monochrome e-ink panels.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,5 +1,6 @@
 package com.chupotle.inkstone.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,7 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +40,8 @@ import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.ui.theme.EInkPalette
-import com.chupotle.inkstone.ui.theme.PlayerTints
+import com.chupotle.inkstone.ui.theme.PlayerStyles
+import com.chupotle.inkstone.ui.theme.SeatPattern
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -46,11 +51,11 @@ fun PlayerTile(
     onAdjustLife: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val tint = remember(player.id) { PlayerTints.forSeat(player.id) }
+    val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
 
     Box(
         modifier = modifier
-            .background(tint.background)
+            .background(EInkPalette.Paper)
             .border(width = 2.dp, color = EInkPalette.Ink),
         contentAlignment = Alignment.Center,
     ) {
@@ -65,16 +70,15 @@ fun PlayerTile(
             val lifeFontSize = (minSide.value * 0.56f * digitScale).coerceIn(48f, 132f).sp
             val deltaFontSize = (minSide.value * 0.14f).coerceIn(16f, 26f).sp
             val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
-            val nameFontSize = (minSide.value * 0.085f).coerceIn(13f, 18f).sp
+            val nameFontSize = (minSide.value * 0.082f).coerceIn(13f, 17f).sp
 
-            // Subtle tinted bottom accent strip with crisp black hairline for clear seat identity
-            Box(
+            // Stark 1-bit geometric identity bar along the bottom edge of each seat
+            SeatPatternBar(
+                pattern = style.pattern,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(10.dp)
-                    .background(tint.accent)
-                    .border(width = 1.5.dp, color = EInkPalette.Ink),
+                    .height(14.dp),
             )
 
             // Two full-height tap halves: left = subtract (-1 tap / -5 long-press), right = add (+1 / +5)
@@ -135,27 +139,37 @@ fun PlayerTile(
                 }
             }
 
-            // Centered large, bold tabletop-readable life total & player header
+            // Centered large, bold tabletop-readable life total & stark player badge
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = 6.dp),
+                    .padding(bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    text = "${tint.emblem} ${player.name.uppercase()}",
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = nameFontSize,
-                        letterSpacing = 1.4.sp,
-                        color = EInkPalette.Ink,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
+                val headerBg = if (style.invertedHeader) EInkPalette.Ink else EInkPalette.Paper
+                val headerFg = if (style.invertedHeader) EInkPalette.Paper else EInkPalette.Ink
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .background(headerBg, shape = RoundedCornerShape(3.dp))
+                        .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = "${style.emblem} ${player.name.uppercase()}",
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = nameFontSize,
+                            letterSpacing = 1.4.sp,
+                            color = headerFg,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = lifeString,
@@ -204,6 +218,123 @@ fun PlayerTile(
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeatPatternBar(
+    pattern: SeatPattern,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(
+        modifier = modifier
+            .background(EInkPalette.Paper)
+            .clipToBounds(),
+    ) {
+        val w = size.width
+        val h = size.height
+        val topRule = 2.dp.toPx()
+
+        // Crisp top border separating the pattern bar from the white tile body
+        drawRect(
+            color = EInkPalette.Ink,
+            topLeft = Offset.Zero,
+            size = Size(w, topRule),
+        )
+
+        val innerTop = topRule
+        val innerH = (h - innerTop).coerceAtLeast(1f)
+
+        when (pattern) {
+            SeatPattern.SOLID -> {
+                drawRect(
+                    color = EInkPalette.Ink,
+                    topLeft = Offset(0f, innerTop),
+                    size = Size(w, innerH),
+                )
+            }
+
+            SeatPattern.DIAGONAL_STRIPE -> {
+                val step = 12.dp.toPx()
+                val stroke = 4.dp.toPx()
+                var x = -innerH
+                while (x < w + innerH) {
+                    drawLine(
+                        color = EInkPalette.Ink,
+                        start = Offset(x, h),
+                        end = Offset(x + innerH, innerTop),
+                        strokeWidth = stroke,
+                    )
+                    x += step
+                }
+            }
+
+            SeatPattern.CHECKER -> {
+                val cell = (innerH / 2f).coerceAtLeast(4.dp.toPx())
+                var col = 0
+                var x = 0f
+                while (x < w) {
+                    val y = innerTop + if (col % 2 == 0) 0f else cell
+                    drawRect(
+                        color = EInkPalette.Ink,
+                        topLeft = Offset(x, y),
+                        size = Size(cell, cell),
+                    )
+                    x += cell
+                    col++
+                }
+            }
+
+            SeatPattern.DOUBLE_RULE -> {
+                val ruleH = 3.dp.toPx()
+                drawRect(
+                    color = EInkPalette.Ink,
+                    topLeft = Offset(0f, innerTop + innerH * 0.25f),
+                    size = Size(w, ruleH),
+                )
+                drawRect(
+                    color = EInkPalette.Ink,
+                    topLeft = Offset(0f, h - ruleH - 1.dp.toPx()),
+                    size = Size(w, ruleH),
+                )
+            }
+
+            SeatPattern.CROSSHATCH -> {
+                val step = 12.dp.toPx()
+                val stroke = 2.5.dp.toPx()
+                var x = -innerH
+                while (x < w + innerH) {
+                    drawLine(
+                        color = EInkPalette.Ink,
+                        start = Offset(x, h),
+                        end = Offset(x + innerH, innerTop),
+                        strokeWidth = stroke,
+                    )
+                    drawLine(
+                        color = EInkPalette.Ink,
+                        start = Offset(x, innerTop),
+                        end = Offset(x + innerH, h),
+                        strokeWidth = stroke,
+                    )
+                    x += step
+                }
+            }
+
+            SeatPattern.DOTS -> {
+                val spacing = 14.dp.toPx()
+                val radius = (innerH * 0.32f).coerceAtLeast(2.5.dp.toPx())
+                val cy = innerTop + innerH / 2f
+                var x = spacing / 2f
+                while (x < w) {
+                    drawCircle(
+                        color = EInkPalette.Ink,
+                        radius = radius,
+                        center = Offset(x, cy),
+                    )
+                    x += spacing
                 }
             }
         }
