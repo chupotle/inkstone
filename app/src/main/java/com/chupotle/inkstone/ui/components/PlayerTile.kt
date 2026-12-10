@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,12 +29,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -40,7 +44,9 @@ import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import com.chupotle.inkstone.ui.theme.PlayerStyles
+import com.chupotle.inkstone.ui.theme.SeatEmblem
 import com.chupotle.inkstone.ui.theme.SeatPattern
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -102,7 +108,7 @@ fun PlayerTile(
                     Text(
                         text = "−",
                         style = TextStyle(
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = InkstoneFonts.Display,
                             fontWeight = FontWeight.Black,
                             fontSize = symbolFontSize,
                             color = EInkPalette.Ink,
@@ -128,7 +134,7 @@ fun PlayerTile(
                     Text(
                         text = "+",
                         style = TextStyle(
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = InkstoneFonts.Display,
                             fontWeight = FontWeight.Black,
                             fontSize = symbolFontSize,
                             color = EInkPalette.Ink,
@@ -139,7 +145,7 @@ fun PlayerTile(
                 }
             }
 
-            // Centered large, bold tabletop-readable life total & stark player badge
+            // Centered large, bold tabletop-readable life total & stark Cinzel player badge
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -150,16 +156,23 @@ fun PlayerTile(
                 val headerBg = if (style.invertedHeader) EInkPalette.Ink else EInkPalette.Paper
                 val headerFg = if (style.invertedHeader) EInkPalette.Paper else EInkPalette.Ink
 
-                Box(
+                Row(
                     modifier = Modifier
                         .background(headerBg, shape = RoundedCornerShape(3.dp))
                         .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    SeatEmblemMark(
+                        emblem = style.emblem,
+                        color = headerFg,
+                        modifier = Modifier.size(10.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${style.emblem} ${player.name.uppercase()}",
+                        text = player.name.uppercase(),
                         style = TextStyle(
-                            fontFamily = FontFamily.SansSerif,
+                            fontFamily = InkstoneFonts.Heading,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = nameFontSize,
                             letterSpacing = 1.4.sp,
@@ -174,7 +187,7 @@ fun PlayerTile(
                 Text(
                     text = lifeString,
                     style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
+                        fontFamily = InkstoneFonts.Display,
                         fontWeight = FontWeight.Black,
                         fontSize = lifeFontSize,
                         lineHeight = lifeFontSize * 0.92f,
@@ -210,8 +223,8 @@ fun PlayerTile(
                     Text(
                         text = deltaText,
                         style = TextStyle(
-                            fontFamily = FontFamily.SansSerif,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = InkstoneFonts.Display,
+                            fontWeight = FontWeight.Black,
                             fontSize = deltaFontSize,
                             fontFeatureSettings = "tnum",
                             color = if (hasDelta) EInkPalette.Paper else EInkPalette.Ink,
@@ -219,6 +232,71 @@ fun PlayerTile(
                         ),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeatEmblemMark(
+    emblem: SeatEmblem,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        when (emblem) {
+            SeatEmblem.DIAMOND -> {
+                val path = Path().apply {
+                    moveTo(cx, 0f)
+                    lineTo(w, cy)
+                    lineTo(cx, h)
+                    lineTo(0f, cy)
+                    close()
+                }
+                drawPath(path, color = color)
+            }
+
+            SeatEmblem.CIRCLE -> {
+                drawCircle(color = color, radius = minOf(w, h) * 0.46f, center = Offset(cx, cy))
+            }
+
+            SeatEmblem.TRIANGLE -> {
+                val path = Path().apply {
+                    moveTo(cx, 0f)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(path, color = color)
+            }
+
+            SeatEmblem.SQUARE -> {
+                val inset = minOf(w, h) * 0.08f
+                drawRect(
+                    color = color,
+                    topLeft = Offset(inset, inset),
+                    size = Size(w - inset * 2f, h - inset * 2f),
+                )
+            }
+
+            SeatEmblem.PLUS -> {
+                val arm = minOf(w, h) * 0.30f
+                drawRect(color = color, topLeft = Offset(cx - arm / 2f, 0f), size = Size(arm, h))
+                drawRect(color = color, topLeft = Offset(0f, cy - arm / 2f), size = Size(w, arm))
+            }
+
+            SeatEmblem.RING -> {
+                val stroke = minOf(w, h) * 0.22f
+                drawCircle(
+                    color = color,
+                    radius = minOf(w, h) * 0.42f,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = stroke),
+                )
             }
         }
     }

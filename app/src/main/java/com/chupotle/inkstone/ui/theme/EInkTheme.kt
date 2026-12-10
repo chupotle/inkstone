@@ -9,13 +9,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.chupotle.inkstone.R
 
 object EInkPalette {
     val Paper = Color(0xFFFFFFFF)
     val Ink = Color(0xFF000000)
+}
+
+object InkstoneFonts {
+    /** Sturdy archival slab serif for huge tabletop numerals and crisp UI controls. */
+    val Display = FontFamily(
+        Font(R.font.bitter_bold, FontWeight.Bold),
+        Font(R.font.bitter_bold, FontWeight.ExtraBold),
+        Font(R.font.bitter_black, FontWeight.Black),
+    )
+
+    /** Carved-stone inscription serif for player badges and menu headers. */
+    val Heading = FontFamily(
+        Font(R.font.cinzel_bold, FontWeight.Bold),
+        Font(R.font.cinzel_extrabold, FontWeight.ExtraBold),
+        Font(R.font.cinzel_extrabold, FontWeight.Black),
+    )
 }
 
 /**
@@ -33,26 +51,35 @@ enum class SeatPattern {
     DOTS,
 }
 
+enum class SeatEmblem {
+    DIAMOND,
+    CIRCLE,
+    TRIANGLE,
+    SQUARE,
+    PLUS,
+    RING,
+}
+
 data class PlayerStyle(
     val pattern: SeatPattern,
-    val emblem: String,
+    val emblem: SeatEmblem,
     val invertedHeader: Boolean,
 )
 
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
         // Seat 1 — Solid black band + solid inverted header
-        PlayerStyle(pattern = SeatPattern.SOLID, emblem = "◆", invertedHeader = true),
+        PlayerStyle(pattern = SeatPattern.SOLID, emblem = SeatEmblem.DIAMOND, invertedHeader = true),
         // Seat 2 — Crisp diagonal stripes + outlined white header
-        PlayerStyle(pattern = SeatPattern.DIAGONAL_STRIPE, emblem = "●", invertedHeader = false),
+        PlayerStyle(pattern = SeatPattern.DIAGONAL_STRIPE, emblem = SeatEmblem.CIRCLE, invertedHeader = false),
         // Seat 3 — Bold checkerboard + outlined white header (alternates vertically with Seat 1)
-        PlayerStyle(pattern = SeatPattern.CHECKER, emblem = "▲", invertedHeader = false),
+        PlayerStyle(pattern = SeatPattern.CHECKER, emblem = SeatEmblem.TRIANGLE, invertedHeader = false),
         // Seat 4 — Bold double ink rule + solid inverted header (alternates with Seats 2 & 3)
-        PlayerStyle(pattern = SeatPattern.DOUBLE_RULE, emblem = "■", invertedHeader = true),
+        PlayerStyle(pattern = SeatPattern.DOUBLE_RULE, emblem = SeatEmblem.SQUARE, invertedHeader = true),
         // Seat 5 — Crisp crosshatch lattice + solid inverted header
-        PlayerStyle(pattern = SeatPattern.CROSSHATCH, emblem = "✦", invertedHeader = true),
+        PlayerStyle(pattern = SeatPattern.CROSSHATCH, emblem = SeatEmblem.PLUS, invertedHeader = true),
         // Seat 6 — Bold dot row + outlined white header
-        PlayerStyle(pattern = SeatPattern.DOTS, emblem = "✚", invertedHeader = false),
+        PlayerStyle(pattern = SeatPattern.DOTS, emblem = SeatEmblem.RING, invertedHeader = false),
     )
 
     fun forSeat(seatIndex: Int): PlayerStyle =
@@ -76,26 +103,26 @@ private val EInkColorScheme = lightColorScheme(
 
 private val EInkTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InkstoneFonts.Display,
         fontWeight = FontWeight.Black,
         fontSize = 84.sp,
         fontFeatureSettings = "tnum",
         color = EInkPalette.Ink,
     ),
     titleMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InkstoneFonts.Heading,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 20.sp,
         color = EInkPalette.Ink,
     ),
     bodyMedium = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InkstoneFonts.Display,
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         color = EInkPalette.Ink,
     ),
     labelLarge = TextStyle(
-        fontFamily = FontFamily.SansSerif,
+        fontFamily = InkstoneFonts.Heading,
         fontWeight = FontWeight.ExtraBold,
         fontSize = 15.sp,
         color = EInkPalette.Ink,

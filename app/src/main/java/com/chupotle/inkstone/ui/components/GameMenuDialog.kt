@@ -34,6 +34,7 @@ import com.chupotle.inkstone.model.StartingLifePreset
 import com.chupotle.inkstone.model.TableLayout
 import com.chupotle.inkstone.model.TableLayouts
 import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.InkstoneFonts
 
 @Composable
 fun GameMenuDialog(
@@ -64,8 +65,9 @@ fun GameMenuDialog(
             ) {
                 Text(
                     text = "INKSTONE",
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = InkstoneFonts.Heading,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 2.sp,
                     color = EInkPalette.Ink,
                 )
@@ -82,9 +84,10 @@ fun GameMenuDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "PLAYERS",
+                    fontFamily = InkstoneFonts.Heading,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
                     color = EInkPalette.Ink,
                 )
                 Row(
@@ -109,9 +112,10 @@ fun GameMenuDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "SEATING LAYOUT",
+                    fontFamily = InkstoneFonts.Heading,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
                     color = EInkPalette.Ink,
                 )
                 Row(
@@ -133,9 +137,10 @@ fun GameMenuDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "STARTING LIFE",
+                    fontFamily = InkstoneFonts.Heading,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
                     color = EInkPalette.Ink,
                 )
                 Row(
@@ -153,7 +158,7 @@ fun GameMenuDialog(
                 }
             }
 
-            HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
+            HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
 
             // Primary Reset Action
             EInkButton(
