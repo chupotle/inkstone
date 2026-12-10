@@ -191,39 +191,45 @@ fun PlayerTile(
                 val headerBg = if (style.invertedHeader) EInkPalette.Ink else EInkPalette.Paper
                 val headerFg = if (style.invertedHeader) EInkPalette.Paper else EInkPalette.Ink
 
-                Row(
+                // Generous vertical touch target (~56dp+ tall) around the header badge
+                // without widening horizontally into the left (-) / right (+) life tap zones.
+                Box(
                     modifier = Modifier
-                        .background(headerBg, shape = RoundedCornerShape(3.dp))
-                        .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
                         .semantics { contentDescription = "Commander damage for ${player.name}" }
                         .clickable(
                             interactionSource = headerInteraction,
                             indication = null,
                             onClick = onOpenCommanderDamage,
                         )
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(top = 20.dp, bottom = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    SeatEmblemMark(
-                        emblem = style.emblem,
-                        color = headerFg,
-                        modifier = Modifier.size(10.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = player.name.uppercase(),
-                        style = TextStyle(
-                            fontFamily = InkstoneFonts.Heading,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = nameFontSize,
-                            letterSpacing = 1.4.sp,
+                    Row(
+                        modifier = Modifier
+                            .background(headerBg, shape = RoundedCornerShape(3.dp))
+                            .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SeatEmblemMark(
+                            emblem = style.emblem,
                             color = headerFg,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
+                            modifier = Modifier.size(10.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = player.name.uppercase(),
+                            style = TextStyle(
+                                fontFamily = InkstoneFonts.Heading,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = nameFontSize,
+                                letterSpacing = 1.4.sp,
+                                color = headerFg,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
                     text = lifeString,
