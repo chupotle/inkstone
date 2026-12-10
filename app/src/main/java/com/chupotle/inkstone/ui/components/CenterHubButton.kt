@@ -38,7 +38,7 @@ fun CenterHubButton(
             .size(size)
             .clip(CircleShape)
             .background(EInkPalette.Paper)
-            .border(width = 2.5.dp, color = EInkPalette.Ink, shape = CircleShape)
+            .border(width = 3.5.dp, color = EInkPalette.Ink, shape = CircleShape)
             .semantics { contentDescription = "Open game menu" }
             .clickable(
                 interactionSource = interactionSource,
@@ -50,7 +50,7 @@ fun CenterHubButton(
         Canvas(modifier = Modifier.size(size * 0.5f)) {
             val w = this.size.width
             val h = this.size.height
-            val stroke = 2.5.dp.toPx()
+            val stroke = 3.dp.toPx()
 
             // Crisp diamond emblem
             val diamond = Path().apply {

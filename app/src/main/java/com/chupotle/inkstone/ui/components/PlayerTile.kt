@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,6 +26,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.PlayerTints
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -40,10 +46,12 @@ fun PlayerTile(
     onAdjustLife: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tint = remember(player.id) { PlayerTints.forSeat(player.id) }
+
     Box(
         modifier = modifier
-            .background(EInkPalette.Paper)
-            .border(width = 1.5.dp, color = EInkPalette.Ink),
+            .background(tint.background)
+            .border(width = 2.dp, color = EInkPalette.Ink),
         contentAlignment = Alignment.Center,
     ) {
         BoxWithConstraints(
@@ -52,9 +60,22 @@ fun PlayerTile(
                 .rotateLayout(rotation),
         ) {
             val minSide = minOf(maxWidth, maxHeight)
-            val lifeFontSize = (minSide.value * 0.42f).coerceIn(36f, 92f).sp
-            val deltaFontSize = (minSide.value * 0.13f).coerceIn(14f, 24f).sp
-            val symbolFontSize = (minSide.value * 0.16f).coerceIn(20f, 36f).sp
+            val lifeString = player.lifeTotal.toString()
+            val digitScale = if (lifeString.length >= 3) 0.80f else 1.0f
+            val lifeFontSize = (minSide.value * 0.56f * digitScale).coerceIn(48f, 132f).sp
+            val deltaFontSize = (minSide.value * 0.14f).coerceIn(16f, 26f).sp
+            val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
+            val nameFontSize = (minSide.value * 0.085f).coerceIn(13f, 18f).sp
+
+            // Subtle tinted bottom accent strip with crisp black hairline for clear seat identity
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(10.dp)
+                    .background(tint.accent)
+                    .border(width = 1.5.dp, color = EInkPalette.Ink),
+            )
 
             // Two full-height tap halves: left = subtract (-1 tap / -5 long-press), right = add (+1 / +5)
             Row(modifier = Modifier.fillMaxSize()) {
@@ -76,10 +97,14 @@ fun PlayerTile(
                 ) {
                     Text(
                         text = "−",
-                        fontSize = symbolFontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = EInkPalette.Ink,
-                        modifier = Modifier.padding(start = 18.dp),
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Black,
+                            fontSize = symbolFontSize,
+                            color = EInkPalette.Ink,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        modifier = Modifier.padding(start = 16.dp),
                     )
                 }
 
@@ -98,55 +123,88 @@ fun PlayerTile(
                 ) {
                     Text(
                         text = "+",
-                        fontSize = symbolFontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = EInkPalette.Ink,
-                        modifier = Modifier.padding(end = 18.dp),
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.Black,
+                            fontSize = symbolFontSize,
+                            color = EInkPalette.Ink,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        modifier = Modifier.padding(end = 16.dp),
                     )
                 }
             }
 
-            // Centered life readout & player label
+            // Centered large, bold tabletop-readable life total & player header
             Column(
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(bottom = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = player.name.uppercase(),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp,
-                    color = EInkPalette.Ink,
+                    text = "${tint.emblem} ${player.name.uppercase()}",
+                    style = TextStyle(
+                        fontFamily = FontFamily.SansSerif,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = nameFontSize,
+                        letterSpacing = 1.4.sp,
+                        color = EInkPalette.Ink,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                 )
 
+                Spacer(modifier = Modifier.height(4.dp))
+
                 Text(
-                    text = player.lifeTotal.toString(),
+                    text = lifeString,
                     style = TextStyle(
                         fontFamily = FontFamily.SansSerif,
                         fontWeight = FontWeight.Black,
                         fontSize = lifeFontSize,
+                        lineHeight = lifeFontSize * 0.92f,
+                        letterSpacing = (-2).sp,
                         fontFeatureSettings = "tnum",
                         color = EInkPalette.Ink,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
 
-                // Reserve vertical space so the life total never jumps when pendingDelta appears/clears
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // High-contrast inverted badge for pending delta; reserves steady height when idle
+                val hasDelta = player.pendingDelta != 0
                 val deltaText = when {
                     player.pendingDelta > 0 -> "+${player.pendingDelta}"
                     player.pendingDelta < 0 -> "${player.pendingDelta}"
                     else -> " "
                 }
-                Text(
-                    text = deltaText,
-                    style = TextStyle(
-                        fontFamily = FontFamily.SansSerif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = deltaFontSize,
-                        fontFeatureSettings = "tnum",
-                        color = EInkPalette.Ink,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .then(
+                            if (hasDelta) {
+                                Modifier
+                                    .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                            } else {
+                                Modifier.padding(horizontal = 10.dp, vertical = 2.dp)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = deltaText,
+                        style = TextStyle(
+                            fontFamily = FontFamily.SansSerif,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = deltaFontSize,
+                            fontFeatureSettings = "tnum",
+                            color = if (hasDelta) EInkPalette.Paper else EInkPalette.Ink,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+                }
             }
         }
     }

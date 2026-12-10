@@ -1,6 +1,7 @@
 package com.chupotle.inkstone.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -23,12 +24,13 @@ fun GameBoardScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val layout = state.activeLayout
-    val hubSize = 56.dp
+    val hubSize = 60.dp
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(EInkPalette.Paper),
+            .background(EInkPalette.Paper)
+            .border(width = 2.dp, color = EInkPalette.Ink),
     ) {
         val boardWidth = maxWidth
         val boardHeight = maxHeight

@@ -52,7 +52,7 @@ fun GameMenuDialog(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .background(EInkPalette.Paper, shape = RoundedCornerShape(4.dp))
-                .border(2.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                .border(3.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -64,7 +64,7 @@ fun GameMenuDialog(
             ) {
                 Text(
                     text = "INKSTONE",
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Black,
                     letterSpacing = 2.sp,
                     color = EInkPalette.Ink,
@@ -76,7 +76,7 @@ fun GameMenuDialog(
                 )
             }
 
-            HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
+            HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
 
             // Player Count Selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,19 +180,19 @@ private fun EInkButton(
     Box(
         modifier = modifier
             .background(bg, shape = RoundedCornerShape(2.dp))
-            .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
+            .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = fg,
         )
     }
@@ -212,7 +212,7 @@ private fun LayoutPreviewOption(
     Column(
         modifier = modifier
             .background(bg, shape = RoundedCornerShape(2.dp))
-            .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
+            .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -223,7 +223,7 @@ private fun LayoutPreviewOption(
         verticalArrangement = Arrangement.Center,
     ) {
         Canvas(modifier = Modifier.size(width = 36.dp, height = 48.dp)) {
-            val stroke = 1.5.dp.toPx()
+            val stroke = 2.dp.toPx()
             layout.seats.forEach { seat ->
                 drawRect(
                     color = fg,
@@ -242,8 +242,8 @@ private fun LayoutPreviewOption(
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = layout.name,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = fg,
             maxLines = 1,
         )
