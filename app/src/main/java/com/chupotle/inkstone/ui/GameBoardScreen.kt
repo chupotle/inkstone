@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.chupotle.inkstone.state.GameViewModel
 import com.chupotle.inkstone.ui.components.CenterHubButton
+import com.chupotle.inkstone.ui.components.CommanderDamageAttackerTile
+import com.chupotle.inkstone.ui.components.CommanderDamageTargetTile
 import com.chupotle.inkstone.ui.components.GameMenuDialog
 import com.chupotle.inkstone.ui.components.PlayerTile
 import com.chupotle.inkstone.ui.theme.EInkPalette
@@ -25,6 +27,7 @@ fun GameBoardScreen(
     val state by viewModel.state.collectAsState()
     val layout = state.activeLayout
     val hubSize = 60.dp
+    val cmdTarget = state.commanderDamageTarget
 
     BoxWithConstraints(
         modifier = modifier
@@ -37,24 +40,68 @@ fun GameBoardScreen(
 
         layout.seats.forEach { seat ->
             val player = state.players.getOrNull(seat.seatIndex) ?: return@forEach
-            val tileWidth = boardWidth * seat.widthFraction
-            val tileHeight = boardHeight * seat.heightFraction
-            val offsetX = boardWidth * seat.leftFraction
-            val offsetY = boardHeight * seat.topFraction
+            val tileModifier = Modifier
+                .offset(
+                    x = boardWidth * seat.leftFraction,
+                    y = boardHeight * seat.topFraction,
+                )
+                .size(
+                    width = boardWidth * seat.widthFraction,
+                    height = boardHeight * seat.heightFraction,
+                )
 
-            PlayerTile(
-                player = player,
-                rotation = seat.rotation,
-                onAdjustLife = { delta -> viewModel.adjustLife(player.id, delta) },
-                modifier = Modifier
-                    .offset(x = offsetX, y = offsetY)
-                    .size(width = tileWidth, height = tileHeight),
-            )
+            when {
+                cmdTarget == null -> {
+                    PlayerTile(
+                        player = player,
+                        rotation = seat.rotation,
+                        onAdjustLife = { delta -> viewModel.adjustLife(player.id, delta) },
+                        onOpenCommanderDamage = { viewModel.openCommanderDamage(player.id) },
+                        modifier = tileModifier,
+                    )
+                }
+
+                player.id == cmdTarget.id -> {
+                    CommanderDamageTargetTile(
+                        target = cmdTarget,
+                        rotation = seat.rotation,
+                        linkToLife = state.linkCommanderDamageToLife,
+                        onToggleLinkToLife = viewModel::toggleLinkCommanderDamageToLife,
+                        onDone = viewModel::closeCommanderDamage,
+                        modifier = tileModifier,
+                    )
+                }
+
+                else -> {
+                    CommanderDamageAttackerTile(
+                        attacker = player,
+                        target = cmdTarget,
+                        rotation = seat.rotation,
+                        onAdjustDamage = { isPartner, delta ->
+                            viewModel.adjustCommanderDamage(
+                                targetPlayerId = cmdTarget.id,
+                                attackerId = player.id,
+                                isPartner = isPartner,
+                                delta = delta,
+                            )
+                        },
+                        onTogglePartner = { viewModel.togglePartnerCommander(player.id) },
+                        modifier = tileModifier,
+                    )
+                }
+            }
         }
 
         CenterHubButton(
             size = hubSize,
-            onClick = { viewModel.setMenuOpen(true) },
+            isDismissMode = cmdTarget != null,
+            onClick = {
+                if (cmdTarget != null) {
+                    viewModel.closeCommanderDamage()
+                } else {
+                    viewModel.setMenuOpen(true)
+                }
+            },
             modifier = Modifier.offset(
                 x = (boardWidth * layout.hubCenterX) - (hubSize / 2),
                 y = (boardHeight * layout.hubCenterY) - (hubSize / 2),

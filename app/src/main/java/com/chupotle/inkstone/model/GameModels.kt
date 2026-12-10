@@ -7,19 +7,35 @@ enum class StartingLifePreset(val value: Int, val label: String) {
     COMMANDER_40(40, "40"),
 }
 
+data class CommanderSource(
+    val attackerId: Int,
+    val isPartner: Boolean = false,
+)
+
 data class PlayerState(
     val id: Int,
     val name: String,
     val lifeTotal: Int,
     val pendingDelta: Int = 0,
-    val commanderDamageReceived: Map<Int, Int> = emptyMap(),
+    val commanderDamageReceived: Map<CommanderSource, Int> = emptyMap(),
+    val hasPartnerCommander: Boolean = false,
     val poisonCounters: Int = 0,
     val commanderTax: Int = 0,
     val energyCounters: Int = 0,
     val isMonarch: Boolean = false,
 ) {
+    fun commanderDamageFrom(attackerId: Int, isPartner: Boolean = false): Int =
+        commanderDamageReceived[CommanderSource(attackerId, isPartner)] ?: 0
+
     val totalCommanderDamageMax: Int
         get() = commanderDamageReceived.values.maxOrNull() ?: 0
+
+    val hasLethalCommanderDamage: Boolean
+        get() = totalCommanderDamageMax >= LETHAL_COMMANDER_DAMAGE
+
+    companion object {
+        const val LETHAL_COMMANDER_DAMAGE = 21
+    }
 }
 
 data class GameConfig(
@@ -35,9 +51,14 @@ data class GameState(
         startingLife = GameConfig().startingLife,
     ),
     val isMenuOpen: Boolean = false,
+    val commanderDamageTargetId: Int? = null,
+    val linkCommanderDamageToLife: Boolean = true,
 ) {
     val activeLayout: TableLayout
         get() = TableLayouts.findById(config.layoutId) ?: TableLayouts.defaultFor(config.playerCount)
+
+    val commanderDamageTarget: PlayerState?
+        get() = commanderDamageTargetId?.let { id -> players.firstOrNull { it.id == id } }
 
     companion object {
         fun createInitialPlayers(count: Int, startingLife: Int): List<PlayerState> {

@@ -4,12 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -49,15 +52,24 @@ import com.chupotle.inkstone.ui.theme.PlayerStyles
 import com.chupotle.inkstone.ui.theme.SeatEmblem
 import com.chupotle.inkstone.ui.theme.SeatPattern
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlayerTile(
     player: PlayerState,
     rotation: SeatRotation,
     onAdjustLife: (Int) -> Unit,
+    onOpenCommanderDamage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
+    val headerInteraction = remember(player.id) { MutableInteractionSource() }
+    val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
+
+    val nonZeroCmdDamage = remember(player.commanderDamageReceived) {
+        player.commanderDamageReceived.entries
+            .filter { it.value > 0 }
+            .sortedWith(compareBy({ it.key.attackerId }, { it.key.isPartner }))
+    }
 
     Box(
         modifier = modifier
@@ -145,11 +157,11 @@ fun PlayerTile(
                 }
             }
 
-            // Centered large, bold tabletop-readable life total & stark Cinzel player badge
+            // Centered large, bold tabletop-readable life total & tappable Cinzel player badge
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 14.dp else 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -160,7 +172,13 @@ fun PlayerTile(
                     modifier = Modifier
                         .background(headerBg, shape = RoundedCornerShape(3.dp))
                         .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .semantics { contentDescription = "Commander damage for ${player.name}" }
+                        .clickable(
+                            interactionSource = headerInteraction,
+                            indication = null,
+                            onClick = onOpenCommanderDamage,
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     SeatEmblemMark(
@@ -233,12 +251,66 @@ fun PlayerTile(
                     )
                 }
             }
+
+            // Compact stark monochrome commander damage badges (only shown when non-zero)
+            if (nonZeroCmdDamage.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 18.dp, start = 12.dp, end = 12.dp)
+                        .clickable(
+                            interactionSource = cmdBadgesInteraction,
+                            indication = null,
+                            onClick = onOpenCommanderDamage,
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    nonZeroCmdDamage.forEach { (source, damage) ->
+                        val attackerStyle = PlayerStyles.forSeat(source.attackerId)
+                        val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
+                        val chipBg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
+                        val chipFg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
+                        val label = buildString {
+                            if (source.isPartner) append("2·")
+                            append(damage)
+                            if (isLethal) append("!")
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .background(chipBg, shape = RoundedCornerShape(3.dp))
+                                .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SeatEmblemMark(
+                                emblem = attackerStyle.emblem,
+                                color = chipFg,
+                                modifier = Modifier.size(8.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = label,
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Display,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 13.sp,
+                                    fontFeatureSettings = "tnum",
+                                    color = chipFg,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun SeatEmblemMark(
+internal fun SeatEmblemMark(
     emblem: SeatEmblem,
     color: Color,
     modifier: Modifier = Modifier,
@@ -303,7 +375,7 @@ private fun SeatEmblemMark(
 }
 
 @Composable
-private fun SeatPatternBar(
+internal fun SeatPatternBar(
     pattern: SeatPattern,
     modifier: Modifier = Modifier,
 ) {
@@ -423,7 +495,7 @@ private fun SeatPatternBar(
  * Rotates both layout measurement bounds and drawing for 90° / 270° seats so that
  * rotated player tiles measure cleanly against their effective width and height.
  */
-private fun Modifier.rotateLayout(rotation: SeatRotation): Modifier = when (rotation) {
+internal fun Modifier.rotateLayout(rotation: SeatRotation): Modifier = when (rotation) {
     SeatRotation.DEG_0 -> this
     SeatRotation.DEG_180 -> this.rotate(180f)
     SeatRotation.DEG_90, SeatRotation.DEG_270 -> this

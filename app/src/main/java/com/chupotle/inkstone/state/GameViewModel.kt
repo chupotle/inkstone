@@ -2,7 +2,7 @@ package com.chupotle.inkstone.state
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.chupotle.inkstone.model.GameConfig
+import com.chupotle.inkstone.model.CommanderSource
 import com.chupotle.inkstone.model.GameState
 import com.chupotle.inkstone.model.TableLayouts
 import kotlinx.coroutines.Job
@@ -63,6 +63,86 @@ class GameViewModel(
         }
     }
 
+    fun openCommanderDamage(targetPlayerId: Int) {
+        _state.update { current ->
+            if (current.players.none { it.id == targetPlayerId }) {
+                current
+            } else {
+                current.copy(
+                    commanderDamageTargetId = targetPlayerId,
+                    isMenuOpen = false,
+                )
+            }
+        }
+    }
+
+    fun closeCommanderDamage() {
+        _state.update { it.copy(commanderDamageTargetId = null) }
+    }
+
+    fun toggleLinkCommanderDamageToLife() {
+        _state.update { it.copy(linkCommanderDamageToLife = !it.linkCommanderDamageToLife) }
+    }
+
+    fun togglePartnerCommander(playerId: Int) {
+        _state.update { current ->
+            current.copy(
+                players = current.players.map { player ->
+                    if (player.id == playerId) {
+                        player.copy(hasPartnerCommander = !player.hasPartnerCommander)
+                    } else {
+                        player
+                    }
+                }
+            )
+        }
+    }
+
+    fun adjustCommanderDamage(
+        targetPlayerId: Int,
+        attackerId: Int,
+        isPartner: Boolean = false,
+        delta: Int,
+    ) {
+        if (delta == 0) return
+
+        _state.update { current ->
+            val target = current.players.firstOrNull { it.id == targetPlayerId } ?: return@update current
+            val source = CommanderSource(attackerId = attackerId, isPartner = isPartner)
+            val previous = target.commanderDamageReceived[source] ?: 0
+            val updated = (previous + delta).coerceAtLeast(0)
+            val appliedDelta = updated - previous
+            if (appliedDelta == 0) return@update current
+
+            val updatedMap = target.commanderDamageReceived.toMutableMap().apply {
+                if (updated == 0) {
+                    remove(source)
+                } else {
+                    put(source, updated)
+                }
+            }
+
+            val updatedLife = if (current.linkCommanderDamageToLife) {
+                target.lifeTotal - appliedDelta
+            } else {
+                target.lifeTotal
+            }
+
+            current.copy(
+                players = current.players.map { player ->
+                    if (player.id == targetPlayerId) {
+                        player.copy(
+                            lifeTotal = updatedLife,
+                            commanderDamageReceived = updatedMap,
+                        )
+                    } else {
+                        player
+                    }
+                }
+            )
+        }
+    }
+
     fun setPlayerCount(playerCount: Int) {
         if (playerCount !in TableLayouts.supportedPlayerCounts) return
         cancelAllPendingJobs()
@@ -76,6 +156,7 @@ class GameViewModel(
             current.copy(
                 config = newConfig,
                 players = GameState.createInitialPlayers(playerCount, newConfig.startingLife),
+                commanderDamageTargetId = null,
             )
         }
     }
@@ -100,6 +181,7 @@ class GameViewModel(
             current.copy(
                 config = newConfig,
                 players = GameState.createInitialPlayers(newConfig.playerCount, startingLife),
+                commanderDamageTargetId = null,
             )
         }
     }
@@ -113,6 +195,7 @@ class GameViewModel(
                     startingLife = current.config.startingLife,
                 ),
                 isMenuOpen = false,
+                commanderDamageTargetId = null,
             )
         }
     }

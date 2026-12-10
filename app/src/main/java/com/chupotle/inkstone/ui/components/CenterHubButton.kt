@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,22 +25,28 @@ import com.chupotle.inkstone.ui.theme.EInkPalette
 
 /**
  * Central Lotus-style hub button sitting at the intersection of player tiles.
+ * Switches to an inverted close (✕) button while in Table-Wide Commander Damage mode.
  */
 @Composable
 fun CenterHubButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
+    isDismissMode: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val bg = if (isDismissMode) EInkPalette.Ink else EInkPalette.Paper
+    val fg = if (isDismissMode) EInkPalette.Paper else EInkPalette.Ink
 
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(EInkPalette.Paper)
+            .background(bg)
             .border(width = 3.5.dp, color = EInkPalette.Ink, shape = CircleShape)
-            .semantics { contentDescription = "Open game menu" }
+            .semantics {
+                contentDescription = if (isDismissMode) "Exit commander damage mode" else "Open game menu"
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -47,25 +54,43 @@ fun CenterHubButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(size * 0.5f)) {
+        Canvas(modifier = Modifier.size(size * 0.46f)) {
             val w = this.size.width
             val h = this.size.height
             val stroke = 3.dp.toPx()
 
-            // Crisp diamond emblem
-            val diamond = Path().apply {
-                moveTo(w / 2f, 0f)
-                lineTo(w, h / 2f)
-                lineTo(w / 2f, h)
-                lineTo(0f, h / 2f)
-                close()
+            if (isDismissMode) {
+                val pad = w * 0.14f
+                drawLine(
+                    color = fg,
+                    start = Offset(pad, pad),
+                    end = Offset(w - pad, h - pad),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Square,
+                )
+                drawLine(
+                    color = fg,
+                    start = Offset(w - pad, pad),
+                    end = Offset(pad, h - pad),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Square,
+                )
+            } else {
+                // Crisp diamond emblem
+                val diamond = Path().apply {
+                    moveTo(w / 2f, 0f)
+                    lineTo(w, h / 2f)
+                    lineTo(w / 2f, h)
+                    lineTo(0f, h / 2f)
+                    close()
+                }
+                drawPath(diamond, color = fg, style = Stroke(width = stroke))
+                drawCircle(
+                    color = fg,
+                    radius = w * 0.14f,
+                    center = Offset(w / 2f, h / 2f),
+                )
             }
-            drawPath(diamond, color = EInkPalette.Ink, style = Stroke(width = stroke))
-            drawCircle(
-                color = EInkPalette.Ink,
-                radius = w * 0.14f,
-                center = Offset(w / 2f, h / 2f),
-            )
         }
     }
 }

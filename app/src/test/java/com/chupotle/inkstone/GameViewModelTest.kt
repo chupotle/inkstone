@@ -63,4 +63,45 @@ class GameViewModelTest {
         assertEquals(0, state.players[0].pendingDelta)
         assertFalse(state.isMenuOpen)
     }
+
+    @Test
+    fun commanderDamageAutoDeductsLifeAndClampsAtZero() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        vm.openCommanderDamage(targetPlayerId = 0)
+        assertEquals(0, vm.state.value.commanderDamageTargetId)
+
+        // Deal 7 commander damage from player 1 -> life drops from 40 to 33
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, delta = 7)
+        var target = vm.state.value.players[0]
+        assertEquals(7, target.commanderDamageFrom(1))
+        assertEquals(33, target.lifeTotal)
+
+        // Subtracting 10 clamps commander damage at 0 and only restores the 7 actually removed
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, delta = -10)
+        target = vm.state.value.players[0]
+        assertEquals(0, target.commanderDamageFrom(1))
+        assertEquals(40, target.lifeTotal)
+        assertTrue(target.commanderDamageReceived.isEmpty())
+    }
+
+    @Test
+    fun unlinkedCommanderDamageDoesNotChangeLifeAndTracksPartnersIndependently() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        vm.toggleLinkCommanderDamageToLife()
+        vm.togglePartnerCommander(playerId = 2)
+
+        assertTrue(vm.state.value.players[2].hasPartnerCommander)
+
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 2, isPartner = false, delta = 15)
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 2, isPartner = true, delta = 21)
+
+        val target = vm.state.value.players[0]
+        assertEquals(40, target.lifeTotal)
+        assertEquals(15, target.commanderDamageFrom(2, isPartner = false))
+        assertEquals(21, target.commanderDamageFrom(2, isPartner = true))
+        assertTrue(target.hasLethalCommanderDamage)
+
+        vm.closeCommanderDamage()
+        assertEquals(null, vm.state.value.commanderDamageTargetId)
+    }
 }
