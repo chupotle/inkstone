@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import com.chupotle.inkstone.model.TableLayout
 import com.chupotle.inkstone.model.TableLayouts
 import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
+import com.chupotle.inkstone.updater.InAppUpdateRow
 
 @Composable
 fun GameMenuDialog(
@@ -64,6 +67,7 @@ fun GameMenuDialog(
                 .fillMaxWidth(0.90f)
                 .background(EInkPalette.Paper, shape = RoundedCornerShape(4.dp))
                 .border(3.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -269,6 +273,9 @@ fun GameMenuDialog(
                     )
                 }
             }
+
+            // Debug-only GitHub Releases updater (no-op in release / Play Store builds)
+            InAppUpdateRow(modifier = Modifier.fillMaxWidth())
         }
     }
 }
