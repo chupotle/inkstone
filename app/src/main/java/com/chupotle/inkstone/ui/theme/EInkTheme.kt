@@ -52,47 +52,47 @@ data class PlayerStyle(
 )
 
 /**
- * Rich, stepped-luminance player tints designed so each seat separates cleanly into
- * distinct grayscale bands on monochrome Carta 1300 e-ink panels while keeping pure
- * black (#000000) life totals crisp.
+ * Airy, stepped-luminance player tints (80%–95% sRGB Y) tuned for monochrome Carta 1300
+ * reflective gamma so each seat separates cleanly into distinct light paper shades without
+ * darkening behind pure black (#000000) life totals.
  */
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
-        // Seat 1 — Plains / Warm Ochre (~88% Y)
+        // Seat 1 — Plains / Warm Ivory (~95% Y)
         PlayerStyle(
             emblem = SeatEmblem.PLAINS,
             invertedHeader = true,
-            tintBackground = Color(0xFFF2DFB0),
+            tintBackground = Color(0xFFFAF3DC),
         ),
-        // Seat 2 — Island / Cerulean Sky (~73% Y)
+        // Seat 2 — Island / Airy Sky (~86% Y)
         PlayerStyle(
             emblem = SeatEmblem.ISLAND,
             invertedHeader = false,
-            tintBackground = Color(0xFF9AC2DC),
+            tintBackground = Color(0xFFCAE2F1),
         ),
-        // Seat 3 — Mountain / Terracotta (~63% Y)
+        // Seat 3 — Mountain / Soft Terracotta (~83% Y)
         PlayerStyle(
             emblem = SeatEmblem.MOUNTAIN,
             invertedHeader = false,
-            tintBackground = Color(0xFFDC8B76),
+            tintBackground = Color(0xFFF1C9BD),
         ),
-        // Seat 4 — Forest / Soft Sage (~78% Y)
+        // Seat 4 — Forest / Light Sage (~89% Y)
         PlayerStyle(
             emblem = SeatEmblem.FOREST,
             invertedHeader = true,
-            tintBackground = Color(0xFFAED1A6),
+            tintBackground = Color(0xFFD6EAD1),
         ),
-        // Seat 5 — Swamp / Plum Dusk (~57% Y)
+        // Seat 5 — Swamp / Pale Lavender (~80% Y)
         PlayerStyle(
             emblem = SeatEmblem.SWAMP,
             invertedHeader = true,
-            tintBackground = Color(0xFF9C84BA),
+            tintBackground = Color(0xFFD4C7E5),
         ),
-        // Seat 6 — Artifact / Cool Slate (~83% Y)
+        // Seat 6 — Artifact / Cool Mist (~92% Y)
         PlayerStyle(
             emblem = SeatEmblem.COLORLESS,
             invertedHeader = false,
-            tintBackground = Color(0xFFCBD5DB),
+            tintBackground = Color(0xFFE5ECEF),
         ),
     )
 
