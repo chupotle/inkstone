@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.chupotle.inkstone.model.GameConfig
+import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.model.StartingLifePreset
 import com.chupotle.inkstone.model.TableLayout
 import com.chupotle.inkstone.model.TableLayouts
@@ -48,6 +49,7 @@ fun GameMenuDialog(
     onSelectStartingLife: (Int) -> Unit,
     onSetColorModeEnabled: (Boolean) -> Unit,
     onPickFirstPlayer: () -> Unit,
+    onRefreshScreen: () -> Unit,
     onResetGame: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -212,16 +214,30 @@ fun GameMenuDialog(
 
             HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
 
-            // Pick First Player action
-            EInkButton(
-                label = "PICK FIRST PLAYER",
-                selected = false,
-                onClick = {
-                    awaitingResetConfirm = false
-                    onPickFirstPlayer()
-                },
+            // Quick tabletop utilities: First Player picker + E-Ink Clear Ghosting refresh
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EInkButton(
+                    label = "FIRST PLAYER",
+                    selected = false,
+                    onClick = {
+                        awaitingResetConfirm = false
+                        onPickFirstPlayer()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                EInkButton(
+                    label = "REFRESH E-INK",
+                    selected = false,
+                    onClick = {
+                        awaitingResetConfirm = false
+                        onRefreshScreen()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
             // Two-tap Reset Confirmation
             if (!awaitingResetConfirm) {
@@ -277,14 +293,15 @@ private fun EInkButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 16.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             color = fg,
+            maxLines = 1,
         )
     }
 }
@@ -314,20 +331,61 @@ private fun LayoutPreviewOption(
         verticalArrangement = Arrangement.Center,
     ) {
         Canvas(modifier = Modifier.size(width = 36.dp, height = 48.dp)) {
-            val stroke = 2.dp.toPx()
+            val stroke = 1.75.dp.toPx()
+            val tickThickness = 3.dp.toPx()
+            val inset = 2.5.dp.toPx()
+
             layout.seats.forEach { seat ->
+                val left = seat.leftFraction * size.width
+                val top = seat.topFraction * size.height
+                val w = seat.widthFraction * size.width
+                val h = seat.heightFraction * size.height
+
                 drawRect(
                     color = fg,
-                    topLeft = Offset(
-                        x = seat.leftFraction * size.width,
-                        y = seat.topFraction * size.height,
-                    ),
-                    size = Size(
-                        width = seat.widthFraction * size.width,
-                        height = seat.heightFraction * size.height,
-                    ),
+                    topLeft = Offset(x = left, y = top),
+                    size = Size(width = w, height = h),
                     style = Stroke(width = stroke),
                 )
+
+                // Bold orientation bar along the seat's bottom edge (the edge closest to that player)
+                when (seat.rotation) {
+                    SeatRotation.DEG_0 -> {
+                        val barW = (w - inset * 2f).coerceAtLeast(2f)
+                        drawRect(
+                            color = fg,
+                            topLeft = Offset(left + inset, top + h - tickThickness - 1.dp.toPx()),
+                            size = Size(barW, tickThickness),
+                        )
+                    }
+
+                    SeatRotation.DEG_180 -> {
+                        val barW = (w - inset * 2f).coerceAtLeast(2f)
+                        drawRect(
+                            color = fg,
+                            topLeft = Offset(left + inset, top + 1.dp.toPx()),
+                            size = Size(barW, tickThickness),
+                        )
+                    }
+
+                    SeatRotation.DEG_90 -> {
+                        val barH = (h - inset * 2f).coerceAtLeast(2f)
+                        drawRect(
+                            color = fg,
+                            topLeft = Offset(left + 1.dp.toPx(), top + inset),
+                            size = Size(tickThickness, barH),
+                        )
+                    }
+
+                    SeatRotation.DEG_270 -> {
+                        val barH = (h - inset * 2f).coerceAtLeast(2f)
+                        drawRect(
+                            color = fg,
+                            topLeft = Offset(left + w - tickThickness - 1.dp.toPx(), top + inset),
+                            size = Size(tickThickness, barH),
+                        )
+                    }
+                }
             }
         }
         Spacer(modifier = Modifier.height(6.dp))
