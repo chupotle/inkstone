@@ -36,87 +36,63 @@ object InkstoneFonts {
     )
 }
 
-/**
- * Pure 1-bit (black & white) geometric fill patterns for player seat identity bars.
- *
- * Avoids mid-grays and pastels that dither or wash out on Carta 1300 / Boox fast refresh
- * modes (A2/Speed/DU), keeping every seat unmistakable from across the table.
- */
-enum class SeatPattern {
-    SOLID,
-    DIAGONAL_STRIPE,
-    CHECKER,
-    DOUBLE_RULE,
-    CROSSHATCH,
-    DOTS,
-}
-
 enum class SeatEmblem {
-    DIAMOND,
-    CIRCLE,
-    TRIANGLE,
-    SQUARE,
-    PLUS,
-    RING,
+    PLAINS,
+    ISLAND,
+    MOUNTAIN,
+    FOREST,
+    SWAMP,
+    COLORLESS,
 }
 
 data class PlayerStyle(
-    val pattern: SeatPattern,
     val emblem: SeatEmblem,
     val invertedHeader: Boolean,
     val tintBackground: Color,
-    val tintAccent: Color,
 )
 
+/**
+ * Rich, stepped-luminance player tints designed so each seat separates cleanly into
+ * distinct grayscale bands on monochrome Carta 1300 e-ink panels while keeping pure
+ * black (#000000) life totals crisp.
+ */
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
-        // Seat 1 — Plains / Warm Ivory
+        // Seat 1 — Plains / Warm Ochre (~88% Y)
         PlayerStyle(
-            pattern = SeatPattern.SOLID,
-            emblem = SeatEmblem.DIAMOND,
+            emblem = SeatEmblem.PLAINS,
             invertedHeader = true,
-            tintBackground = Color(0xFFF7F2E4),
-            tintAccent = Color(0xFFE3D5B0),
+            tintBackground = Color(0xFFF2DFB0),
         ),
-        // Seat 2 — Island / Pale Sky
+        // Seat 2 — Island / Cerulean Sky (~73% Y)
         PlayerStyle(
-            pattern = SeatPattern.DIAGONAL_STRIPE,
-            emblem = SeatEmblem.CIRCLE,
+            emblem = SeatEmblem.ISLAND,
             invertedHeader = false,
-            tintBackground = Color(0xFFDFF0F8),
-            tintAccent = Color(0xFFB2D6EA),
+            tintBackground = Color(0xFF9AC2DC),
         ),
-        // Seat 3 — Mountain / Pale Terracotta
+        // Seat 3 — Mountain / Terracotta (~63% Y)
         PlayerStyle(
-            pattern = SeatPattern.CHECKER,
-            emblem = SeatEmblem.TRIANGLE,
+            emblem = SeatEmblem.MOUNTAIN,
             invertedHeader = false,
-            tintBackground = Color(0xFFF8E5DF),
-            tintAccent = Color(0xFFE5BFB3),
+            tintBackground = Color(0xFFDC8B76),
         ),
-        // Seat 4 — Forest / Pale Sage
+        // Seat 4 — Forest / Soft Sage (~78% Y)
         PlayerStyle(
-            pattern = SeatPattern.DOUBLE_RULE,
-            emblem = SeatEmblem.SQUARE,
+            emblem = SeatEmblem.FOREST,
             invertedHeader = true,
-            tintBackground = Color(0xFFE5F3E2),
-            tintAccent = Color(0xFFB8D9B0),
+            tintBackground = Color(0xFFAED1A6),
         ),
-        // Seat 5 — Swamp / Pale Lavender
+        // Seat 5 — Swamp / Plum Dusk (~57% Y)
         PlayerStyle(
-            pattern = SeatPattern.CROSSHATCH,
-            emblem = SeatEmblem.PLUS,
+            emblem = SeatEmblem.SWAMP,
             invertedHeader = true,
-            tintBackground = Color(0xFFEDE4F6),
-            tintAccent = Color(0xFFCBB9E3),
+            tintBackground = Color(0xFF9C84BA),
         ),
-        // Seat 6 — Artifact / Cool Mist
+        // Seat 6 — Artifact / Cool Slate (~83% Y)
         PlayerStyle(
-            pattern = SeatPattern.DOTS,
-            emblem = SeatEmblem.RING,
+            emblem = SeatEmblem.COLORLESS,
             invertedHeader = false,
-            tintBackground = Color(0xFFE9EEF0),
-            tintAccent = Color(0xFFC5D2D8),
+            tintBackground = Color(0xFFCBD5DB),
         ),
     )
 
