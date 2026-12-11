@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,10 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +49,9 @@ import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import com.chupotle.inkstone.ui.theme.PlayerStyles
 import com.chupotle.inkstone.ui.theme.SeatEmblem
-import com.chupotle.inkstone.ui.theme.SeatPattern
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -66,7 +67,6 @@ fun PlayerTile(
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
     val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
-    val barBg = if (colorModeEnabled) style.tintAccent else EInkPalette.Paper
     val headerInteraction = remember(player.id) { MutableInteractionSource() }
     val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
     val firstPlayerInteraction = remember(player.id) { MutableInteractionSource() }
@@ -106,20 +106,10 @@ fun PlayerTile(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 5.dp, top = 5.dp, end = 5.dp, bottom = 18.dp)
+                        .padding(5.dp)
                         .border(width = 2.5.dp, color = EInkPalette.Ink),
                 )
             }
-
-            // Stark 1-bit geometric identity bar along the bottom edge of each seat
-            SeatPatternBar(
-                pattern = style.pattern,
-                backgroundColor = barBg,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(14.dp),
-            )
 
             // Two full-height tap halves: left = subtract (-1 tap / -5 long-press), right = add (+1 / +5)
             // Always kept interactive (even when lethal) for Platinum Angel / Lich's Mastery / undo.
@@ -184,7 +174,7 @@ fun PlayerTile(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 14.dp else 8.dp),
+                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 10.dp else 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -214,7 +204,7 @@ fun PlayerTile(
                         SeatEmblemMark(
                             emblem = style.emblem,
                             color = headerFg,
-                            modifier = Modifier.size(10.dp),
+                            modifier = Modifier.size(13.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
@@ -350,7 +340,7 @@ fun PlayerTile(
                 FlowRow(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 18.dp, start = 12.dp, end = 12.dp)
+                        .padding(bottom = 10.dp, start = 12.dp, end = 12.dp)
                         .clickable(
                             interactionSource = cmdBadgesInteraction,
                             indication = null,
@@ -380,7 +370,7 @@ fun PlayerTile(
                             SeatEmblemMark(
                                 emblem = attackerStyle.emblem,
                                 color = chipFg,
-                                modifier = Modifier.size(8.dp),
+                                modifier = Modifier.size(11.dp),
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
@@ -413,173 +403,146 @@ internal fun SeatEmblemMark(
         val h = size.height
         val cx = w / 2f
         val cy = h / 2f
+        val r = minOf(w, h) / 2f
+
         when (emblem) {
-            SeatEmblem.DIAMOND -> {
+            // Plains — 8-ray sunburst
+            SeatEmblem.PLAINS -> {
+                drawCircle(color = color, radius = r * 0.44f, center = Offset(cx, cy))
+                val rayInner = r * 0.56f
+                val rayOuter = r * 0.98f
+                val halfAngle = (13.0 * PI / 180.0)
+                val rays = Path()
+                for (i in 0 until 8) {
+                    val angle = i * (PI / 4.0)
+                    val tipX = cx + (rayOuter * cos(angle)).toFloat()
+                    val tipY = cy + (rayOuter * sin(angle)).toFloat()
+                    val leftX = cx + (rayInner * cos(angle - halfAngle)).toFloat()
+                    val leftY = cy + (rayInner * sin(angle - halfAngle)).toFloat()
+                    val rightX = cx + (rayInner * cos(angle + halfAngle)).toFloat()
+                    val rightY = cy + (rayInner * sin(angle + halfAngle)).toFloat()
+                    rays.moveTo(leftX, leftY)
+                    rays.lineTo(tipX, tipY)
+                    rays.lineTo(rightX, rightY)
+                    rays.close()
+                }
+                drawPath(rays, color = color)
+            }
+
+            // Island — water droplet with subtle inner highlight cutout
+            SeatEmblem.ISLAND -> {
                 val path = Path().apply {
-                    moveTo(cx, 0f)
-                    lineTo(w, cy)
-                    lineTo(cx, h)
-                    lineTo(0f, cy)
+                    fillType = PathFillType.EvenOdd
+                    moveTo(w * 0.50f, h * 0.04f)
+                    cubicTo(w * 0.50f, h * 0.04f, w * 0.86f, h * 0.44f, w * 0.86f, h * 0.66f)
+                    cubicTo(w * 0.86f, h * 0.86f, w * 0.70f, h * 0.96f, w * 0.50f, h * 0.96f)
+                    cubicTo(w * 0.30f, h * 0.96f, w * 0.14f, h * 0.86f, w * 0.14f, h * 0.66f)
+                    cubicTo(w * 0.14f, h * 0.44f, w * 0.50f, h * 0.04f, w * 0.50f, h * 0.04f)
+                    close()
+
+                    // Small specular highlight crescent along lower-left curve
+                    moveTo(w * 0.34f, h * 0.58f)
+                    cubicTo(w * 0.27f, h * 0.66f, w * 0.29f, h * 0.78f, w * 0.41f, h * 0.84f)
+                    cubicTo(w * 0.35f, h * 0.76f, w * 0.34f, h * 0.67f, w * 0.37f, h * 0.60f)
                     close()
                 }
                 drawPath(path, color = color)
             }
 
-            SeatEmblem.CIRCLE -> {
-                drawCircle(color = color, radius = minOf(w, h) * 0.46f, center = Offset(cx, cy))
-            }
-
-            SeatEmblem.TRIANGLE -> {
+            // Mountain — stylized curling flame with inner core cutout
+            SeatEmblem.MOUNTAIN -> {
                 val path = Path().apply {
-                    moveTo(cx, 0f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
+                    fillType = PathFillType.EvenOdd
+                    moveTo(w * 0.56f, h * 0.04f)
+                    cubicTo(w * 0.54f, h * 0.24f, w * 0.86f, h * 0.36f, w * 0.86f, h * 0.64f)
+                    cubicTo(w * 0.86f, h * 0.84f, w * 0.70f, h * 0.96f, w * 0.50f, h * 0.96f)
+                    cubicTo(w * 0.28f, h * 0.96f, w * 0.14f, h * 0.82f, w * 0.14f, h * 0.62f)
+                    cubicTo(w * 0.14f, h * 0.46f, w * 0.22f, h * 0.36f, w * 0.28f, h * 0.28f)
+                    cubicTo(w * 0.28f, h * 0.40f, w * 0.34f, h * 0.45f, w * 0.38f, h * 0.42f)
+                    cubicTo(w * 0.36f, h * 0.26f, w * 0.46f, h * 0.12f, w * 0.56f, h * 0.04f)
+                    close()
+
+                    // Inner flame tongue cutout
+                    moveTo(w * 0.51f, h * 0.56f)
+                    cubicTo(w * 0.58f, h * 0.64f, w * 0.64f, h * 0.72f, w * 0.60f, h * 0.80f)
+                    cubicTo(w * 0.57f, h * 0.86f, w * 0.44f, h * 0.86f, w * 0.41f, h * 0.79f)
+                    cubicTo(w * 0.38f, h * 0.72f, w * 0.45f, h * 0.64f, w * 0.51f, h * 0.56f)
                     close()
                 }
                 drawPath(path, color = color)
             }
 
-            SeatEmblem.SQUARE -> {
-                val inset = minOf(w, h) * 0.08f
-                drawRect(
-                    color = color,
-                    topLeft = Offset(inset, inset),
-                    size = Size(w - inset * 2f, h - inset * 2f),
-                )
-            }
-
-            SeatEmblem.PLUS -> {
-                val arm = minOf(w, h) * 0.30f
-                drawRect(color = color, topLeft = Offset(cx - arm / 2f, 0f), size = Size(arm, h))
-                drawRect(color = color, topLeft = Offset(0f, cy - arm / 2f), size = Size(w, arm))
-            }
-
-            SeatEmblem.RING -> {
-                val stroke = minOf(w, h) * 0.22f
-                drawCircle(
-                    color = color,
-                    radius = minOf(w, h) * 0.42f,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = stroke),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun SeatPatternBar(
-    pattern: SeatPattern,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color = EInkPalette.Paper,
-) {
-    Canvas(
-        modifier = modifier
-            .background(backgroundColor)
-            .clipToBounds(),
-    ) {
-        val w = size.width
-        val h = size.height
-        val topRule = 2.dp.toPx()
-
-        // Crisp top border separating the pattern bar from the white tile body
-        drawRect(
-            color = EInkPalette.Ink,
-            topLeft = Offset.Zero,
-            size = Size(w, topRule),
-        )
-
-        val innerTop = topRule
-        val innerH = (h - innerTop).coerceAtLeast(1f)
-
-        when (pattern) {
-            SeatPattern.SOLID -> {
-                drawRect(
-                    color = EInkPalette.Ink,
-                    topLeft = Offset(0f, innerTop),
-                    size = Size(w, innerH),
-                )
-            }
-
-            SeatPattern.DIAGONAL_STRIPE -> {
-                val step = 12.dp.toPx()
-                val stroke = 4.dp.toPx()
-                var x = -innerH
-                while (x < w + innerH) {
-                    drawLine(
-                        color = EInkPalette.Ink,
-                        start = Offset(x, h),
-                        end = Offset(x + innerH, innerTop),
-                        strokeWidth = stroke,
-                    )
-                    x += step
+            // Forest — deciduous tree canopy + flared trunk
+            SeatEmblem.FOREST -> {
+                drawCircle(color = color, radius = r * 0.46f, center = Offset(w * 0.50f, h * 0.29f))
+                drawCircle(color = color, radius = r * 0.40f, center = Offset(w * 0.28f, h * 0.48f))
+                drawCircle(color = color, radius = r * 0.40f, center = Offset(w * 0.72f, h * 0.48f))
+                drawCircle(color = color, radius = r * 0.36f, center = Offset(w * 0.50f, h * 0.50f))
+                val trunk = Path().apply {
+                    moveTo(w * 0.42f, h * 0.62f)
+                    lineTo(w * 0.58f, h * 0.62f)
+                    lineTo(w * 0.64f, h * 0.96f)
+                    lineTo(w * 0.36f, h * 0.96f)
+                    close()
                 }
+                drawPath(trunk, color = color)
             }
 
-            SeatPattern.CHECKER -> {
-                val cell = (innerH / 2f).coerceAtLeast(4.dp.toPx())
-                var col = 0
-                var x = 0f
-                while (x < w) {
-                    val y = innerTop + if (col % 2 == 0) 0f else cell
-                    drawRect(
-                        color = EInkPalette.Ink,
-                        topLeft = Offset(x, y),
-                        size = Size(cell, cell),
-                    )
-                    x += cell
-                    col++
+            // Swamp — crisp 1-bit skull with punched eye & nose sockets
+            SeatEmblem.SWAMP -> {
+                val path = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    // Single continuous outer cranium + cheekbones + toothed jaw contour
+                    moveTo(w * 0.50f, h * 0.06f)
+                    cubicTo(w * 0.78f, h * 0.06f, w * 0.88f, h * 0.24f, w * 0.88f, h * 0.46f)
+                    cubicTo(w * 0.88f, h * 0.60f, w * 0.80f, h * 0.69f, w * 0.70f, h * 0.73f)
+                    lineTo(w * 0.70f, h * 0.93f)
+                    lineTo(w * 0.60f, h * 0.93f)
+                    lineTo(w * 0.60f, h * 0.82f)
+                    lineTo(w * 0.54f, h * 0.82f)
+                    lineTo(w * 0.54f, h * 0.93f)
+                    lineTo(w * 0.46f, h * 0.93f)
+                    lineTo(w * 0.46f, h * 0.82f)
+                    lineTo(w * 0.40f, h * 0.82f)
+                    lineTo(w * 0.40f, h * 0.93f)
+                    lineTo(w * 0.30f, h * 0.93f)
+                    lineTo(w * 0.30f, h * 0.73f)
+                    cubicTo(w * 0.20f, h * 0.69f, w * 0.12f, h * 0.60f, w * 0.12f, h * 0.46f)
+                    cubicTo(w * 0.12f, h * 0.24f, w * 0.22f, h * 0.06f, w * 0.50f, h * 0.06f)
+                    close()
+
+                    // Eye sockets (cutouts)
+                    addOval(Rect(w * 0.23f, h * 0.34f, w * 0.44f, h * 0.56f))
+                    addOval(Rect(w * 0.56f, h * 0.34f, w * 0.77f, h * 0.56f))
+
+                    // Nose cavity (cutout)
+                    moveTo(w * 0.50f, h * 0.56f)
+                    lineTo(w * 0.56f, h * 0.70f)
+                    lineTo(w * 0.44f, h * 0.70f)
+                    close()
                 }
+                drawPath(path, color = color)
             }
 
-            SeatPattern.DOUBLE_RULE -> {
-                val ruleH = 3.dp.toPx()
-                drawRect(
-                    color = EInkPalette.Ink,
-                    topLeft = Offset(0f, innerTop + innerH * 0.25f),
-                    size = Size(w, ruleH),
-                )
-                drawRect(
-                    color = EInkPalette.Ink,
-                    topLeft = Offset(0f, h - ruleH - 1.dp.toPx()),
-                    size = Size(w, ruleH),
-                )
-            }
+            // Colorless / Artifact — four-point concave diamond with hollow center
+            SeatEmblem.COLORLESS -> {
+                val path = Path().apply {
+                    fillType = PathFillType.EvenOdd
+                    moveTo(cx, h * 0.03f)
+                    quadraticTo(w * 0.62f, h * 0.38f, w * 0.97f, cy)
+                    quadraticTo(w * 0.62f, h * 0.62f, cx, h * 0.97f)
+                    quadraticTo(w * 0.38f, h * 0.62f, w * 0.03f, cy)
+                    quadraticTo(w * 0.38f, h * 0.38f, cx, h * 0.03f)
+                    close()
 
-            SeatPattern.CROSSHATCH -> {
-                val step = 12.dp.toPx()
-                val stroke = 2.5.dp.toPx()
-                var x = -innerH
-                while (x < w + innerH) {
-                    drawLine(
-                        color = EInkPalette.Ink,
-                        start = Offset(x, h),
-                        end = Offset(x + innerH, innerTop),
-                        strokeWidth = stroke,
-                    )
-                    drawLine(
-                        color = EInkPalette.Ink,
-                        start = Offset(x, innerTop),
-                        end = Offset(x + innerH, h),
-                        strokeWidth = stroke,
-                    )
-                    x += step
+                    // Inner hollow diamond
+                    moveTo(cx, h * 0.30f)
+                    lineTo(w * 0.70f, cy)
+                    lineTo(cx, h * 0.70f)
+                    lineTo(w * 0.30f, cy)
+                    close()
                 }
-            }
-
-            SeatPattern.DOTS -> {
-                val spacing = 14.dp.toPx()
-                val radius = (innerH * 0.32f).coerceAtLeast(2.5.dp.toPx())
-                val cy = innerTop + innerH / 2f
-                var x = spacing / 2f
-                while (x < w) {
-                    drawCircle(
-                        color = EInkPalette.Ink,
-                        radius = radius,
-                        center = Offset(x, cy),
-                    )
-                    x += spacing
-                }
+                drawPath(path, color = color)
             }
         }
     }

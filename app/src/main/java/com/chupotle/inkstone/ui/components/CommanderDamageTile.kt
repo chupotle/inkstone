@@ -80,7 +80,7 @@ fun CommanderDamageTargetTile(
                     SeatEmblemMark(
                         emblem = style.emblem,
                         color = EInkPalette.Paper,
-                        modifier = Modifier.size(10.dp),
+                        modifier = Modifier.size(13.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -190,7 +190,6 @@ fun CommanderDamageAttackerTile(
 ) {
     val style = remember(attacker.id) { PlayerStyles.forSeat(attacker.id) }
     val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
-    val barBg = if (colorModeEnabled) style.tintAccent else EInkPalette.Paper
     val partnerInteraction = remember(attacker.id) { MutableInteractionSource() }
 
     Box(
@@ -207,21 +206,11 @@ fun CommanderDamageAttackerTile(
             val minSide = minOf(maxWidth, maxHeight)
             val nameFontSize = (minSide.value * 0.078f).coerceIn(12f, 16f).sp
 
-            // Bottom seat pattern bar stays visible for spatial continuity
-            SeatPatternBar(
-                pattern = style.pattern,
-                backgroundColor = barBg,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .height(14.dp),
-            )
-
             // Double inner frame clearly distinguishes Commander Damage mode from normal life totals
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 5.dp, top = 5.dp, end = 5.dp, bottom = 18.dp)
+                    .padding(5.dp)
                     .border(width = 1.5.dp, color = EInkPalette.Ink),
             ) {
                 if (!attacker.hasPartnerCommander) {
@@ -244,7 +233,7 @@ fun CommanderDamageAttackerTile(
                             SeatEmblemMark(
                                 emblem = style.emblem,
                                 color = EInkPalette.Ink,
-                                modifier = Modifier.size(9.dp),
+                                modifier = Modifier.size(12.dp),
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
