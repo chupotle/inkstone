@@ -7,15 +7,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application>
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updater.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/updater_file_paths" />
-        </provider>
+        <receiver
+            android:name="com.chupotle.inkstone.updater.UpdateInstallReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

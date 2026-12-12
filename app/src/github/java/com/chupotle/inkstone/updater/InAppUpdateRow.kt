@@ -1,7 +1,9 @@
 package com.chupotle.inkstone.updater
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -26,21 +28,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
 import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * GitHub-flavor in-app updater backed by GitHub Releases.
+ * GitHub-flavor in-app updater backed by GitHub Releases and Android's [PackageInstaller]
+ * session API.
  *
  * Excluded automatically from `playStore` flavor builds (which compile the no-op stub in
  * `app/src/playStore/`). To remove permanently, delete `app/src/github/`, `app/src/playStore/`,
@@ -83,27 +83,18 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
 
         scope.launch {
             state = UpdateUiState.Downloading(release, progressPercent = 0)
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    GitHubSelfUpdater.downloadApk(
-                        context = context,
-                        release = release,
-                        onProgress = { pct ->
-                            scope.launch {
-                                state = UpdateUiState.Downloading(release, progressPercent = pct)
-                            }
-                        },
-                    )
-                }
+            val result = runCatching {
+                GitHubSelfUpdater.downloadAndCommitInstallSession(
+                    context = context,
+                    release = release,
+                    onProgress = { pct ->
+                        state = UpdateUiState.Downloading(release, progressPercent = pct)
+                    },
+                )
             }
-            result.fold(
-                onSuccess = { apkFile ->
-                    state = UpdateUiState.UpdateAvailable(release)
-                    GitHubSelfUpdater.launchApkInstaller(context, apkFile)
-                },
-                onFailure = {
-                    state = UpdateUiState.Error("DOWNLOAD FAILED · RETRY")
-                },
+            state = result.fold(
+                onSuccess = { UpdateUiState.UpdateAvailable(release) },
+                onFailure = { UpdateUiState.Error("UPDATE FAILED · RETRY") },
             )
         }
     }
@@ -175,6 +166,7 @@ internal object GitHubSelfUpdater {
     private const val USER_AGENT = "Inkstone-Android-Updater"
     private const val TIMEOUT_MS = 15_000
     private const val MAX_REDIRECTS = 5
+    private const val ACTION_INSTALL_COMMIT = "com.chupotle.inkstone.updater.INSTALL_COMMIT"
 
     fun installedVersionName(context: Context): String {
         return try {
@@ -218,6 +210,7 @@ internal object GitHubSelfUpdater {
         val conn = openConnectionWithRedirects(
             urlString = LATEST_RELEASE_API,
             accept = "application/vnd.github+json",
+            disableCompression = false,
         )
         try {
             val code = conn.responseCode
@@ -249,24 +242,27 @@ internal object GitHubSelfUpdater {
         }
     }
 
-    fun downloadApk(
+    /**
+     * Streams the release APK directly into Android's system [PackageInstaller] staging session
+     * and commits it, avoiding self-update FileProvider deadlocks and staging hangs.
+     */
+    suspend fun downloadAndCommitInstallSession(
         context: Context,
         release: ReleaseInfo,
         onProgress: (Int) -> Unit,
-    ): File {
-        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val safeTag = release.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val targetFile = File(updatesDir, "inkstone-$safeTag.apk")
-        val tmpFile = File(updatesDir, "inkstone-$safeTag.apk.tmp")
-
-        // Remove stale cached APKs before downloading
-        updatesDir.listFiles()?.forEach { file ->
-            if (file != targetFile) file.delete()
+    ) = withContext(Dispatchers.IO) {
+        val packageInstaller = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
         }
+        val sessionId = packageInstaller.createSession(params)
+        var session: PackageInstaller.Session? = null
+        var committed = false
 
         val conn = openConnectionWithRedirects(
             urlString = release.apkDownloadUrl,
             accept = "application/octet-stream",
+            disableCompression = true,
         )
         try {
             val code = conn.responseCode
@@ -277,8 +273,9 @@ internal object GitHubSelfUpdater {
             var downloaded = 0L
             var lastReportedBucket = -1
 
+            session = packageInstaller.openSession(sessionId)
             conn.inputStream.use { input ->
-                FileOutputStream(tmpFile).use { output ->
+                session.openWrite("inkstone.apk", 0, if (totalBytes > 0L) totalBytes else -1L).use { output ->
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
                         val read = input.read(buffer)
@@ -290,23 +287,38 @@ internal object GitHubSelfUpdater {
                             val bucket = (pct / 10) * 10
                             if (bucket != lastReportedBucket) {
                                 lastReportedBucket = bucket
-                                onProgress(bucket)
+                                withContext(Dispatchers.Main.immediate) {
+                                    onProgress(bucket)
+                                }
                             }
                         }
                     }
-                    output.flush()
+                    session.fsync(output)
                 }
             }
 
-            if (targetFile.exists()) targetFile.delete()
-            if (!tmpFile.renameTo(targetFile)) {
-                throw IOException("Failed to finalize APK file")
+            val callbackIntent = Intent(context, UpdateInstallReceiver::class.java).apply {
+                action = ACTION_INSTALL_COMMIT
             }
-            onProgress(100)
-            return targetFile
+            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                callbackIntent,
+                pendingFlags,
+            )
+            session.commit(pendingIntent.intentSender)
+            committed = true
         } finally {
             conn.disconnect()
-            if (tmpFile.exists()) tmpFile.delete()
+            session?.close()
+            if (!committed) {
+                runCatching { packageInstaller.abandonSession(sessionId) }
+            }
         }
     }
 
@@ -328,23 +340,10 @@ internal object GitHubSelfUpdater {
         }
     }
 
-    fun launchApkInstaller(context: Context, apkFile: File) {
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.updater.fileprovider",
-            apkFile,
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(intent)
-    }
-
     private fun openConnectionWithRedirects(
         urlString: String,
         accept: String,
+        disableCompression: Boolean,
     ): HttpURLConnection {
         var currentUrl = urlString
         repeat(MAX_REDIRECTS) {
@@ -355,6 +354,9 @@ internal object GitHubSelfUpdater {
                 requestMethod = "GET"
                 setRequestProperty("User-Agent", USER_AGENT)
                 setRequestProperty("Accept", accept)
+                if (disableCompression) {
+                    setRequestProperty("Accept-Encoding", "identity")
+                }
             }
             val code = conn.responseCode
             if (code in listOf(301, 302, 303, 307, 308)) {
