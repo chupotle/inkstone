@@ -40,11 +40,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Debug-only in-app updater backed by GitHub Releases.
+ * GitHub-flavor in-app updater backed by GitHub Releases.
  *
- * Excluded automatically from Play Store `release` builds (which compile the no-op stub in
- * `app/src/release/`). To remove permanently, delete `app/src/debug/`, `app/src/release/`,
- * `app/src/testDebug/`, and the single `InAppUpdateRow(...)` call in `GameMenuDialog.kt`.
+ * Excluded automatically from `playStore` flavor builds (which compile the no-op stub in
+ * `app/src/playStore/`). To remove permanently, delete `app/src/github/`, `app/src/playStore/`,
+ * `app/src/testGithub/`, the `distribution` productFlavors block, and the single
+ * `InAppUpdateRow(...)` call in `GameMenuDialog.kt`.
  */
 @Composable
 fun InAppUpdateRow(modifier: Modifier = Modifier) {

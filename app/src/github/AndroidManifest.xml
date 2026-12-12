@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug-only manifest overlay for GitHub Releases self-updater.
-     Excluded automatically from release (Play Store) builds. -->
+<!-- GitHub-flavor manifest overlay for GitHub Releases self-updater.
+     Excluded automatically from playStore builds. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
