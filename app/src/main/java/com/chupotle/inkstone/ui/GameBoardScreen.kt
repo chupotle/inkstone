@@ -40,19 +40,15 @@ fun GameBoardScreen(
     var refreshRequestId by remember { mutableIntStateOf(0) }
     var refreshOverlayColor by remember { mutableStateOf<Color?>(null) }
 
-    // Device-agnostic full-panel e-ink flush: settle briefly after menu dismissal,
-    // then drive two full Black -> White inversion cycles to clear residual ghosting.
+    // Device-agnostic full-panel e-ink flush: brief settle after menu dismissal,
+    // then a single snappy Black -> White blink (~300ms total) to clear residual ghosting.
     LaunchedEffect(refreshRequestId) {
         if (refreshRequestId > 0) {
             delay(MENU_SETTLE_DELAY_MS)
             refreshOverlayColor = EInkPalette.Ink
-            delay(EINK_FLUSH_PHASE_MS)
+            delay(EINK_FLUSH_BLACK_MS)
             refreshOverlayColor = EInkPalette.Paper
-            delay(EINK_FLUSH_PHASE_MS)
-            refreshOverlayColor = EInkPalette.Ink
-            delay(EINK_FLUSH_PHASE_MS)
-            refreshOverlayColor = EInkPalette.Paper
-            delay(EINK_FLUSH_FINAL_WHITE_MS)
+            delay(EINK_FLUSH_WHITE_MS)
             refreshOverlayColor = null
         }
     }
@@ -171,6 +167,6 @@ fun GameBoardScreen(
     }
 }
 
-private const val MENU_SETTLE_DELAY_MS = 100L
-private const val EINK_FLUSH_PHASE_MS = 280L
-private const val EINK_FLUSH_FINAL_WHITE_MS = 200L
+private const val MENU_SETTLE_DELAY_MS = 40L
+private const val EINK_FLUSH_BLACK_MS = 140L
+private const val EINK_FLUSH_WHITE_MS = 120L
