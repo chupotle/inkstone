@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.chupotle.inkstone.state.GameViewModel
 import com.chupotle.inkstone.ui.components.CenterHubButton
@@ -37,44 +36,24 @@ fun GameBoardScreen(
     val layout = state.activeLayout
     val hubSize = 60.dp
     val cmdTarget = state.commanderDamageTarget
-    val view = LocalView.current
 
     var refreshRequestId by remember { mutableIntStateOf(0) }
     var refreshOverlayColor by remember { mutableStateOf<Color?>(null) }
-    var wasMenuOpen by remember { mutableStateOf(false) }
-    var skipNextMenuCloseAutoRefresh by remember { mutableStateOf(false) }
 
-    // On Boox e-ink devices, automatically issue a crisp hardware GC16 refresh when closing the menu
-    // so residual menu borders never linger over the board.
-    LaunchedEffect(state.isMenuOpen) {
-        if (wasMenuOpen && !state.isMenuOpen) {
-            if (skipNextMenuCloseAutoRefresh) {
-                skipNextMenuCloseAutoRefresh = false
-            } else {
-                delay(MENU_SETTLE_DELAY_MS)
-                EInkRefreshHelper.tryHardwareFullRefresh(view)
-            }
-        }
-        wasMenuOpen = state.isMenuOpen
-    }
-
-    // Explicit manual E-Ink refresh: try native Boox hardware GC16 full refresh first;
-    // fall back to a full Black -> White -> Black -> White waveform flush on other devices.
+    // Device-agnostic full-panel e-ink flush: settle briefly after menu dismissal,
+    // then drive two full Black -> White inversion cycles to clear residual ghosting.
     LaunchedEffect(refreshRequestId) {
         if (refreshRequestId > 0) {
             delay(MENU_SETTLE_DELAY_MS)
-            val hardwareHandled = EInkRefreshHelper.tryHardwareFullRefresh(view)
-            if (!hardwareHandled) {
-                refreshOverlayColor = EInkPalette.Ink
-                delay(EINK_FLUSH_PHASE_MS)
-                refreshOverlayColor = EInkPalette.Paper
-                delay(EINK_FLUSH_PHASE_MS)
-                refreshOverlayColor = EInkPalette.Ink
-                delay(EINK_FLUSH_PHASE_MS)
-                refreshOverlayColor = EInkPalette.Paper
-                delay(EINK_FLUSH_FINAL_WHITE_MS)
-                refreshOverlayColor = null
-            }
+            refreshOverlayColor = EInkPalette.Ink
+            delay(EINK_FLUSH_PHASE_MS)
+            refreshOverlayColor = EInkPalette.Paper
+            delay(EINK_FLUSH_PHASE_MS)
+            refreshOverlayColor = EInkPalette.Ink
+            delay(EINK_FLUSH_PHASE_MS)
+            refreshOverlayColor = EInkPalette.Paper
+            delay(EINK_FLUSH_FINAL_WHITE_MS)
+            refreshOverlayColor = null
         }
     }
 
@@ -173,7 +152,6 @@ fun GameBoardScreen(
                 onSetColorModeEnabled = viewModel::setColorModeEnabled,
                 onPickFirstPlayer = viewModel::pickFirstPlayer,
                 onRefreshScreen = {
-                    skipNextMenuCloseAutoRefresh = true
                     viewModel.setMenuOpen(false)
                     refreshRequestId++
                 },
@@ -182,7 +160,7 @@ fun GameBoardScreen(
             )
         }
 
-        // Software e-ink flush overlay (fallback for non-Boox devices without hardware GC16 API)
+        // Full-panel Black/White e-ink flush overlay
         refreshOverlayColor?.let { overlayColor ->
             Box(
                 modifier = Modifier
