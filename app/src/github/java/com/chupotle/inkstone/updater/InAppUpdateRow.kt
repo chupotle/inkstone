@@ -1,7 +1,9 @@
 package com.chupotle.inkstone.updater
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,10 +53,71 @@ import java.net.URL
 @Composable
 fun InAppUpdateRow(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
     val scope = rememberCoroutineScope()
     val installedVersion = remember(context) { GitHubSelfUpdater.installedVersionName(context) }
     var state by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
+    var activeRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
     val interactionSource = remember { MutableInteractionSource() }
+
+    // Foreground-bound listener so launching PackageInstaller's confirmation Activity
+    // runs from the foreground Activity (avoiding Android 10+ BAL blocks) and surfaces
+    // any install failure status directly on the button.
+    DisposableEffect(activity) {
+        val listener: (Int, Intent?) -> Unit = { status, confirmIntent ->
+            when (status) {
+                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    if (confirmIntent != null) {
+                        val launched = runCatching {
+                            if (activity != null) {
+                                activity.startActivity(confirmIntent)
+                            } else {
+                                confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                context.startActivity(confirmIntent)
+                            }
+                        }.isSuccess
+                        state = if (launched) {
+                            activeRelease?.let { UpdateUiState.UpdateAvailable(it) }
+                                ?: UpdateUiState.Idle
+                        } else {
+                            UpdateUiState.Error("INSTALL PROMPT BLOCKED · RETRY")
+                        }
+                    } else {
+                        state = UpdateUiState.Error("MISSING INSTALL PROMPT · RETRY")
+                    }
+                }
+
+                PackageInstaller.STATUS_SUCCESS -> {
+                    state = UpdateUiState.UpToDate(
+                        activeRelease?.tagName?.removePrefix("v") ?: installedVersion,
+                    )
+                }
+
+                PackageInstaller.STATUS_FAILURE_ABORTED -> {
+                    state = activeRelease?.let { UpdateUiState.UpdateAvailable(it) }
+                        ?: UpdateUiState.Idle
+                }
+
+                else -> {
+                    val reason = when (status) {
+                        PackageInstaller.STATUS_FAILURE_BLOCKED -> "BLOCKED"
+                        PackageInstaller.STATUS_FAILURE_CONFLICT -> "CONFLICT"
+                        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "INCOMPATIBLE"
+                        PackageInstaller.STATUS_FAILURE_INVALID -> "INVALID APK"
+                        PackageInstaller.STATUS_FAILURE_STORAGE -> "NO STORAGE"
+                        else -> "ERR $status"
+                    }
+                    state = UpdateUiState.Error("INSTALL FAILED ($reason)")
+                }
+            }
+        }
+        UpdateInstallReceiver.activeListener = listener
+        onDispose {
+            if (UpdateInstallReceiver.activeListener === listener) {
+                UpdateInstallReceiver.activeListener = null
+            }
+        }
+    }
 
     fun checkForUpdate() {
         scope.launch {
@@ -63,6 +127,7 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
             }
             state = result.fold(
                 onSuccess = { release ->
+                    activeRelease = release
                     if (GitHubSelfUpdater.isNewerVersion(release.tagName, installedVersion)) {
                         UpdateUiState.UpdateAvailable(release)
                     } else {
@@ -81,6 +146,7 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
             return
         }
 
+        activeRelease = release
         scope.launch {
             state = UpdateUiState.Downloading(release, progressPercent = 0)
             val result = runCatching {
@@ -92,10 +158,11 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
                     },
                 )
             }
-            state = result.fold(
-                onSuccess = { UpdateUiState.UpdateAvailable(release) },
-                onFailure = { UpdateUiState.Error("UPDATE FAILED · RETRY") },
-            )
+            if (result.isFailure) {
+                state = UpdateUiState.Error("DOWNLOAD FAILED · RETRY")
+            } else {
+                state = UpdateUiState.Staging
+            }
         }
     }
 
@@ -109,6 +176,7 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
             val pctText = if (s.progressPercent > 0) " ${s.progressPercent}%" else ""
             Triple("DOWNLOADING$pctText…", true, false)
         }
+        is UpdateUiState.Staging -> Triple("OPENING INSTALLER…", true, false)
         is UpdateUiState.Error -> Triple(s.message, false, true)
     }
 
@@ -145,6 +213,12 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
     }
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 internal data class ReleaseInfo(
     val tagName: String,
     val apkDownloadUrl: String,
@@ -157,16 +231,17 @@ private sealed interface UpdateUiState {
     data class UpdateAvailable(val release: ReleaseInfo) : UpdateUiState
     data class NeedsPermission(val release: ReleaseInfo) : UpdateUiState
     data class Downloading(val release: ReleaseInfo, val progressPercent: Int) : UpdateUiState
+    data object Staging : UpdateUiState
     data class Error(val message: String) : UpdateUiState
 }
 
 internal object GitHubSelfUpdater {
+    const val ACTION_INSTALL_COMMIT = "com.chupotle.inkstone.updater.INSTALL_COMMIT"
     private const val LATEST_RELEASE_API =
         "https://api.github.com/repos/chupotle/inkstone/releases/latest"
     private const val USER_AGENT = "Inkstone-Android-Updater"
     private const val TIMEOUT_MS = 15_000
     private const val MAX_REDIRECTS = 5
-    private const val ACTION_INSTALL_COMMIT = "com.chupotle.inkstone.updater.INSTALL_COMMIT"
 
     fun installedVersionName(context: Context): String {
         return try {
@@ -244,7 +319,7 @@ internal object GitHubSelfUpdater {
 
     /**
      * Streams the release APK directly into Android's system [PackageInstaller] staging session
-     * and commits it, avoiding self-update FileProvider deadlocks and staging hangs.
+     * and commits it to the foreground-bound dynamic receiver.
      */
     suspend fun downloadAndCommitInstallSession(
         context: Context,
