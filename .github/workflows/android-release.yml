@@ -45,7 +45,7 @@ jobs:
             VERSION_NAME="0.1.${NEXT_PATCH}"
             VERSION_CODE=$((NEXT_PATCH + 1))
           fi
-          APK_NAME="inkstone-${TAG}-debug.apk"
+          APK_NAME="inkstone-${TAG}.apk"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -61,10 +61,10 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests & build debug APK
+      - name: Run unit tests & build release APK
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug \
+          ./gradlew testGithubReleaseUnitTest testPlayStoreReleaseUnitTest assembleGithubRelease \
             -PversionCode="${{ steps.version.outputs.version_code }}" \
             -PversionName="${{ steps.version.outputs.version_name }}"
 
@@ -72,7 +72,7 @@ jobs:
         env:
           APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "${APK_NAME}"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "${APK_NAME}"
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
