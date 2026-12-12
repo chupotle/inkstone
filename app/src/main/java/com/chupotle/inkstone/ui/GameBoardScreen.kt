@@ -40,11 +40,11 @@ fun GameBoardScreen(
     var refreshRequestId by remember { mutableIntStateOf(0) }
     var refreshOverlayColor by remember { mutableStateOf<Color?>(null) }
 
-    // Device-agnostic full-panel e-ink flush: brief settle after menu dismissal,
-    // then a single snappy Black -> White blink (~300ms total) to clear residual ghosting.
+    // Device-agnostic full-panel e-ink flush: cover the screen in solid black immediately
+    // on the same frame the menu closes (avoiding an intermediate board redraw that causes
+    // EPD controllers to coalesce/skip the black frame), then drive White before revealing the board.
     LaunchedEffect(refreshRequestId) {
         if (refreshRequestId > 0) {
-            delay(MENU_SETTLE_DELAY_MS)
             refreshOverlayColor = EInkPalette.Ink
             delay(EINK_FLUSH_BLACK_MS)
             refreshOverlayColor = EInkPalette.Paper
@@ -148,6 +148,7 @@ fun GameBoardScreen(
                 onSetColorModeEnabled = viewModel::setColorModeEnabled,
                 onPickFirstPlayer = viewModel::pickFirstPlayer,
                 onRefreshScreen = {
+                    refreshOverlayColor = EInkPalette.Ink
                     viewModel.setMenuOpen(false)
                     refreshRequestId++
                 },
@@ -167,6 +168,5 @@ fun GameBoardScreen(
     }
 }
 
-private const val MENU_SETTLE_DELAY_MS = 40L
-private const val EINK_FLUSH_BLACK_MS = 140L
-private const val EINK_FLUSH_WHITE_MS = 120L
+private const val EINK_FLUSH_BLACK_MS = 260L
+private const val EINK_FLUSH_WHITE_MS = 240L
