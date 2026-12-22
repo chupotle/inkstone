@@ -9,6 +9,8 @@ import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,6 +71,7 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     if (confirmIntent != null) {
                         val launched = runCatching {
+                            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
                             if (activity != null) {
                                 activity.startActivity(confirmIntent)
                             } else {
@@ -154,14 +157,19 @@ fun InAppUpdateRow(modifier: Modifier = Modifier) {
                     context = context,
                     release = release,
                     onProgress = { pct ->
-                        state = UpdateUiState.Downloading(release, progressPercent = pct)
+                        if (state is UpdateUiState.Downloading) {
+                            state = UpdateUiState.Downloading(release, progressPercent = pct)
+                        }
+                    },
+                    onStaging = {
+                        if (state is UpdateUiState.Downloading) {
+                            state = UpdateUiState.Staging
+                        }
                     },
                 )
             }
             if (result.isFailure) {
                 state = UpdateUiState.Error("DOWNLOAD FAILED · RETRY")
-            } else {
-                state = UpdateUiState.Staging
             }
         }
     }
@@ -222,6 +230,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 internal data class ReleaseInfo(
     val tagName: String,
     val apkDownloadUrl: String,
+    val apkSizeBytes: Long = -1L,
 )
 
 private sealed interface UpdateUiState {
@@ -242,6 +251,7 @@ internal object GitHubSelfUpdater {
     private const val USER_AGENT = "Inkstone-Android-Updater"
     private const val TIMEOUT_MS = 15_000
     private const val MAX_REDIRECTS = 5
+    private const val STREAM_BUFFER_BYTES = 64 * 1024
 
     fun installedVersionName(context: Context): String {
         return try {
@@ -300,18 +310,24 @@ internal object GitHubSelfUpdater {
             val assets = json.optJSONArray("assets")
                 ?: throw IOException("No release assets found")
             var apkUrl: String? = null
+            var apkSize = -1L
             for (i in 0 until assets.length()) {
                 val asset = assets.getJSONObject(i)
                 val name = asset.optString("name")
                 if (name.endsWith(".apk", ignoreCase = true)) {
                     apkUrl = asset.optString("browser_download_url")
+                    apkSize = asset.optLong("size", -1L)
                     break
                 }
             }
             if (apkUrl.isNullOrBlank()) {
                 throw IOException("No APK asset attached to $tag")
             }
-            return ReleaseInfo(tagName = tag, apkDownloadUrl = apkUrl)
+            return ReleaseInfo(
+                tagName = tag,
+                apkDownloadUrl = apkUrl,
+                apkSizeBytes = apkSize,
+            )
         } finally {
             conn.disconnect()
         }
@@ -319,18 +335,16 @@ internal object GitHubSelfUpdater {
 
     /**
      * Streams the release APK directly into Android's system [PackageInstaller] staging session
-     * and commits it to the foreground-bound dynamic receiver.
+     * and commits it via a foreground-priority broadcast to [UpdateInstallReceiver].
      */
     suspend fun downloadAndCommitInstallSession(
         context: Context,
         release: ReleaseInfo,
         onProgress: (Int) -> Unit,
+        onStaging: () -> Unit,
     ) = withContext(Dispatchers.IO) {
         val packageInstaller = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-        }
-        val sessionId = packageInstaller.createSession(params)
+        var sessionId: Int? = null
         var session: PackageInstaller.Session? = null
         var committed = false
 
@@ -344,40 +358,67 @@ internal object GitHubSelfUpdater {
             if (code !in 200..299) {
                 throw IOException("APK download HTTP $code")
             }
-            val totalBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val headerBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 conn.contentLengthLong
             } else {
                 conn.contentLength.toLong()
             }
+            val totalBytes = if (headerBytes > 0L) headerBytes else release.apkSizeBytes
+
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                if (totalBytes > 0L) {
+                    setSize(totalBytes)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    setInstallReason(PackageManager.INSTALL_REASON_USER)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+                }
+            }
+            val id = packageInstaller.createSession(params)
+            sessionId = id
+            val activeSession = packageInstaller.openSession(id)
+            session = activeSession
+
+            val mainHandler = Handler(Looper.getMainLooper())
             var downloaded = 0L
             var lastReportedBucket = -1
 
-            session = packageInstaller.openSession(sessionId)
-            conn.inputStream.use { input ->
-                session.openWrite("inkstone.apk", 0, if (totalBytes > 0L) totalBytes else -1L).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read == -1) break
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        if (totalBytes > 0L) {
-                            val pct = ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
-                            val bucket = (pct / 10) * 10
-                            if (bucket != lastReportedBucket) {
-                                lastReportedBucket = bucket
-                                withContext(Dispatchers.Main.immediate) {
-                                    onProgress(bucket)
+            try {
+                conn.inputStream.use { input ->
+                    activeSession.openWrite("inkstone.apk", 0, if (totalBytes > 0L) totalBytes else -1L).use { output ->
+                        val buffer = ByteArray(STREAM_BUFFER_BYTES)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0L) {
+                                val pct = ((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100)
+                                val bucket = (pct / 10) * 10
+                                if (bucket != lastReportedBucket) {
+                                    lastReportedBucket = bucket
+                                    mainHandler.post { onProgress(bucket) }
                                 }
                             }
                         }
+                        withContext(Dispatchers.Main.immediate) {
+                            onStaging()
+                        }
+                        activeSession.fsync(output)
                     }
-                    session.fsync(output)
                 }
+            } finally {
+                conn.disconnect()
             }
 
+            // Route the PackageInstaller status broadcast through Android's foreground queue
+            // so STATUS_PENDING_USER_ACTION isn't stalled behind background broadcasts.
             val callbackIntent = Intent(context, UpdateInstallReceiver::class.java).apply {
                 action = ACTION_INSTALL_COMMIT
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
             }
             val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
@@ -386,16 +427,16 @@ internal object GitHubSelfUpdater {
             }
             val pendingIntent = PendingIntent.getBroadcast(
                 context,
-                sessionId,
+                id,
                 callbackIntent,
                 pendingFlags,
             )
-            session.commit(pendingIntent.intentSender)
+            activeSession.commit(pendingIntent.intentSender)
             committed = true
         } finally {
             conn.disconnect()
             session?.close()
-            if (!committed) {
+            if (!committed && sessionId != null) {
                 runCatching { packageInstaller.abandonSession(sessionId) }
             }
         }
