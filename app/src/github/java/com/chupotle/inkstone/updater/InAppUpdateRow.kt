@@ -344,7 +344,11 @@ internal object GitHubSelfUpdater {
             if (code !in 200..299) {
                 throw IOException("APK download HTTP $code")
             }
-            val totalBytes = conn.contentLengthLong
+            val totalBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                conn.contentLengthLong
+            } else {
+                conn.contentLength.toLong()
+            }
             var downloaded = 0L
             var lastReportedBucket = -1
 
