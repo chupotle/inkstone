@@ -34,7 +34,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         }
 
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && confirmIntent != null) {
-            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             runCatching { context.startActivity(confirmIntent) }
         }
     }
