@@ -95,6 +95,8 @@ fun PlayerTile(
             val deltaFontSize = (minSide.value * 0.14f).coerceIn(16f, 26f).sp
             val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
             val nameFontSize = (minSide.value * 0.082f).coerceIn(13f, 17f).sp
+            val cmdBadgeIconSize = (minSide.value * 0.095f).coerceIn(16f, 24f).dp
+            val cmdBadgeFontSize = (minSide.value * 0.10f).coerceIn(17f, 24f).sp
 
             // Crisp 1-bit diagonal warning corner slashes when player is at lethal (0 life or 21+ cmd)
             if (player.isLethal) {
@@ -174,7 +176,7 @@ fun PlayerTile(
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 10.dp else 0.dp),
+                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 18.dp else 0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -335,19 +337,19 @@ fun PlayerTile(
                 }
             }
 
-            // Compact stark monochrome commander damage badges (only shown when non-zero)
+            // Stark monochrome commander damage badges (only shown when non-zero)
             if (nonZeroCmdDamage.isNotEmpty()) {
                 FlowRow(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 10.dp, start = 12.dp, end = 12.dp)
+                        .padding(bottom = 8.dp, start = 12.dp, end = 12.dp)
                         .clickable(
                             interactionSource = cmdBadgesInteraction,
                             indication = null,
                             onClick = onOpenCommanderDamage,
                         ),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     nonZeroCmdDamage.forEach { (source, damage) ->
                         val attackerStyle = PlayerStyles.forSeat(source.attackerId)
@@ -362,23 +364,23 @@ fun PlayerTile(
 
                         Row(
                             modifier = Modifier
-                                .background(chipBg, shape = RoundedCornerShape(3.dp))
-                                .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                .background(chipBg, shape = RoundedCornerShape(4.dp))
+                                .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             SeatEmblemMark(
                                 emblem = attackerStyle.emblem,
                                 color = chipFg,
-                                modifier = Modifier.size(11.dp),
+                                modifier = Modifier.size(cmdBadgeIconSize),
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = label,
                                 style = TextStyle(
                                     fontFamily = InkstoneFonts.Display,
                                     fontWeight = FontWeight.Black,
-                                    fontSize = 13.sp,
+                                    fontSize = cmdBadgeFontSize,
                                     fontFeatureSettings = "tnum",
                                     color = chipFg,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
