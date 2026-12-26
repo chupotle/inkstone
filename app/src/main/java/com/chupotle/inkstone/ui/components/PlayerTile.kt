@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,13 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -95,7 +99,8 @@ fun PlayerTile(
             val deltaFontSize = (minSide.value * 0.14f).coerceIn(16f, 26f).sp
             val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
             val nameFontSize = (minSide.value * 0.082f).coerceIn(13f, 17f).sp
-            val cmdBadgeIconSize = (minSide.value * 0.095f).coerceIn(16f, 24f).dp
+            val cmdBadgeIconSize = (minSide.value * 0.105f).coerceIn(18f, 26f).dp
+            val cmdBadgeTagFontSize = (minSide.value * 0.068f).coerceIn(12f, 16f).sp
             val cmdBadgeFontSize = (minSide.value * 0.10f).coerceIn(17f, 24f).sp
 
             // Crisp 1-bit diagonal warning corner slashes when player is at lethal (0 life or 21+ cmd)
@@ -337,9 +342,10 @@ fun PlayerTile(
                 }
             }
 
-            // Stark monochrome commander damage badges (only shown when non-zero)
+            // Stark monochrome commander damage badges (only shown when non-zero):
+            // Leading crossed-swords icon + split-pill seat number & damage chips (e.g. [P2|7])
             if (nonZeroCmdDamage.isNotEmpty()) {
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 8.dp, start = 12.dp, end = 12.dp)
@@ -348,47 +354,128 @@ fun PlayerTile(
                             indication = null,
                             onClick = onOpenCommanderDamage,
                         ),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    nonZeroCmdDamage.forEach { (source, damage) ->
-                        val attackerStyle = PlayerStyles.forSeat(source.attackerId)
-                        val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
-                        val chipBg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
-                        val chipFg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
-                        val label = buildString {
-                            if (source.isPartner) append("2·")
-                            append(damage)
-                            if (isLethal) append("!")
-                        }
+                    CommanderDamageMark(
+                        color = EInkPalette.Ink,
+                        modifier = Modifier.size(cmdBadgeIconSize),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        nonZeroCmdDamage.forEach { (source, damage) ->
+                            val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
+                            val seatTag = buildString {
+                                append("P")
+                                append(source.attackerId + 1)
+                                if (source.isPartner) append("B")
+                            }
+                            val damageLabel = if (isLethal) "$damage!" else damage.toString()
+                            val tagBg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
+                            val tagFg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
+                            val numBg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
+                            val numFg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
+                            val chipShape = RoundedCornerShape(4.dp)
 
-                        Row(
-                            modifier = Modifier
-                                .background(chipBg, shape = RoundedCornerShape(4.dp))
-                                .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SeatEmblemMark(
-                                emblem = attackerStyle.emblem,
-                                color = chipFg,
-                                modifier = Modifier.size(cmdBadgeIconSize),
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = label,
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Display,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = cmdBadgeFontSize,
-                                    fontFeatureSettings = "tnum",
-                                    color = chipFg,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .height(IntrinsicSize.Min)
+                                    .clip(chipShape)
+                                    .border(2.dp, EInkPalette.Ink, shape = chipShape),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .background(tagBg)
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = seatTag,
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Heading,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = cmdBadgeTagFontSize,
+                                            letterSpacing = 0.5.sp,
+                                            color = tagFg,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .background(numBg)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = damageLabel,
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Display,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = cmdBadgeFontSize,
+                                            fontFeatureSettings = "tnum",
+                                            color = numFg,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Crisp 1-bit crossed-swords silhouette indicating commander damage.
+ */
+@Composable
+internal fun CommanderDamageMark(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier = modifier) {
+        val s = minOf(size.width, size.height)
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+
+        val swordBlade = Path().apply {
+            moveTo(cx, cy - s * 0.58f)
+            lineTo(cx + s * 0.095f, cy - s * 0.42f)
+            lineTo(cx + s * 0.085f, cy + s * 0.19f)
+            lineTo(cx - s * 0.085f, cy + s * 0.19f)
+            lineTo(cx - s * 0.095f, cy - s * 0.42f)
+            close()
+        }
+
+        for (angle in listOf(-45f, 45f)) {
+            withTransform({ rotate(degrees = angle, pivot = Offset(cx, cy)) }) {
+                drawPath(swordBlade, color = color)
+                // Crossguard
+                drawRect(
+                    color = color,
+                    topLeft = Offset(cx - s * 0.24f, cy + s * 0.18f),
+                    size = Size(s * 0.48f, s * 0.095f),
+                )
+                // Grip
+                drawRect(
+                    color = color,
+                    topLeft = Offset(cx - s * 0.06f, cy + s * 0.27f),
+                    size = Size(s * 0.12f, s * 0.20f),
+                )
+                // Pommel
+                drawCircle(
+                    color = color,
+                    radius = s * 0.085f,
+                    center = Offset(cx, cy + s * 0.49f),
+                )
             }
         }
     }
