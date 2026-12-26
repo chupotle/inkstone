@@ -29,6 +29,7 @@ object GameStateCodec {
         sb.appendLine("linkCmdToLife=${state.linkCommanderDamageToLife}")
         sb.appendLine("firstPlayerId=${state.firstPlayerId ?: -1}")
         sb.appendLine("colorModeEnabled=${state.colorModeEnabled}")
+        sb.appendLine("keepScreenAwake=${state.keepScreenAwake}")
 
         state.players.forEach { player ->
             val cmdEncoded = player.commanderDamageReceived.entries
@@ -66,6 +67,7 @@ object GameStateCodec {
         val firstPlayerId = entries["firstPlayerId"]?.toIntOrNull()
             ?.takeIf { it in 0 until playerCount }
         val colorModeEnabled = entries["colorModeEnabled"]?.toBooleanStrictOrNull() ?: false
+        val keepScreenAwake = entries["keepScreenAwake"]?.toBooleanStrictOrNull() ?: true
 
         val players = (0 until playerCount).map { id ->
             val encoded = entries["player.$id"]
@@ -96,6 +98,7 @@ object GameStateCodec {
             linkCommanderDamageToLife = linkCmd,
             firstPlayerId = firstPlayerId,
             colorModeEnabled = colorModeEnabled,
+            keepScreenAwake = keepScreenAwake,
         )
     }
 

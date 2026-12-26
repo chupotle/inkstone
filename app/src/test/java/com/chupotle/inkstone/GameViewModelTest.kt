@@ -144,7 +144,9 @@ class GameViewModelTest {
 
         val vm1 = GameViewModel(store = fakeStore, pendingDeltaClearDelayMs = 0L)
         assertFalse(vm1.state.value.colorModeEnabled)
+        assertTrue(vm1.state.value.keepScreenAwake)
         vm1.setColorModeEnabled(true)
+        vm1.setKeepScreenAwake(false)
         vm1.setPlayerCount(3)
         vm1.adjustLife(playerId = 1, delta = -12)
         vm1.adjustCommanderDamage(targetPlayerId = 2, attackerId = 0, delta = 8)
@@ -153,13 +155,15 @@ class GameViewModelTest {
         val vm2 = GameViewModel(store = fakeStore, pendingDeltaClearDelayMs = 0L)
         val restored = vm2.state.value
         assertTrue(restored.colorModeEnabled)
+        assertFalse(restored.keepScreenAwake)
         assertEquals(3, restored.config.playerCount)
         assertEquals(28, restored.players[1].lifeTotal)
         assertEquals(8, restored.players[2].commanderDamageFrom(0))
         assertEquals(32, restored.players[2].lifeTotal)
 
-        // Resetting the game keeps the display preference
+        // Resetting the game keeps the display and sleep preferences
         vm2.resetGame()
         assertTrue(vm2.state.value.colorModeEnabled)
+        assertFalse(vm2.state.value.keepScreenAwake)
     }
 }

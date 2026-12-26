@@ -61,6 +61,7 @@ data class GameState(
     val linkCommanderDamageToLife: Boolean = true,
     val firstPlayerId: Int? = null,
     val colorModeEnabled: Boolean = false,
+    val keepScreenAwake: Boolean = true,
 ) {
     val activeLayout: TableLayout
         get() = TableLayouts.findById(config.layoutId) ?: TableLayouts.defaultFor(config.playerCount)

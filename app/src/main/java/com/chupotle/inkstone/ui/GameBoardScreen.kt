@@ -142,10 +142,12 @@ fun GameBoardScreen(
             GameMenuDialog(
                 config = state.config,
                 colorModeEnabled = state.colorModeEnabled,
+                keepScreenAwake = state.keepScreenAwake,
                 onSelectPlayerCount = viewModel::setPlayerCount,
                 onSelectLayout = viewModel::setLayout,
                 onSelectStartingLife = viewModel::setStartingLife,
                 onSetColorModeEnabled = viewModel::setColorModeEnabled,
+                onSetKeepScreenAwake = viewModel::setKeepScreenAwake,
                 onPickFirstPlayer = viewModel::pickFirstPlayer,
                 onRefreshScreen = {
                     refreshOverlayColor = EInkPalette.Ink

@@ -120,6 +120,10 @@ class GameViewModel(
         updateAndPersist { it.copy(colorModeEnabled = enabled) }
     }
 
+    fun setKeepScreenAwake(enabled: Boolean) {
+        updateAndPersist { it.copy(keepScreenAwake = enabled) }
+    }
+
     fun togglePartnerCommander(playerId: Int) {
         updateAndPersist { current ->
             current.copy(

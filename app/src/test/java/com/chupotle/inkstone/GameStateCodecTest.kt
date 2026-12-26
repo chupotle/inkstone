@@ -42,6 +42,7 @@ class GameStateCodecTest {
             linkCommanderDamageToLife = false,
             firstPlayerId = 3,
             colorModeEnabled = true,
+            keepScreenAwake = false,
         )
 
         val encoded = GameStateCodec.encode(original)
@@ -53,6 +54,7 @@ class GameStateCodecTest {
         assertFalse(decoded.linkCommanderDamageToLife)
         assertEquals(3, decoded.firstPlayerId)
         assertTrue(decoded.colorModeEnabled)
+        assertFalse(decoded.keepScreenAwake)
 
         // Transient fields reset cleanly
         assertFalse(decoded.isMenuOpen)
@@ -81,5 +83,6 @@ class GameStateCodecTest {
         assertEquals(4, fallback.config.playerCount)
         assertEquals(30, fallback.config.startingLife)
         assertEquals("4p_sides", fallback.config.layoutId)
+        assertTrue(fallback.keepScreenAwake)
     }
 }

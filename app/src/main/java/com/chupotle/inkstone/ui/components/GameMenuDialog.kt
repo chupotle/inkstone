@@ -47,10 +47,12 @@ import com.chupotle.inkstone.updater.InAppUpdateRow
 fun GameMenuDialog(
     config: GameConfig,
     colorModeEnabled: Boolean,
+    keepScreenAwake: Boolean,
     onSelectPlayerCount: (Int) -> Unit,
     onSelectLayout: (String) -> Unit,
     onSelectStartingLife: (Int) -> Unit,
     onSetColorModeEnabled: (Boolean) -> Unit,
+    onSetKeepScreenAwake: (Boolean) -> Unit,
     onPickFirstPlayer: () -> Unit,
     onRefreshScreen: () -> Unit,
     onResetGame: () -> Unit,
@@ -227,6 +229,41 @@ fun GameMenuDialog(
                         onClick = {
                             awaitingResetConfirm = false
                             onSetColorModeEnabled(true)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // Screen Sleep Toggle (defaults to disabled so the e-ink display stays awake during games)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "SCREEN SLEEP",
+                    fontFamily = InkstoneFonts.Heading,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    color = EInkPalette.Ink,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EInkButton(
+                        label = "DISABLE SLEEP",
+                        selected = keepScreenAwake,
+                        onClick = {
+                            awaitingResetConfirm = false
+                            onSetKeepScreenAwake(true)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EInkButton(
+                        label = "ALLOW SLEEP",
+                        selected = !keepScreenAwake,
+                        onClick = {
+                            awaitingResetConfirm = false
+                            onSetKeepScreenAwake(false)
                         },
                         modifier = Modifier.weight(1f),
                     )
