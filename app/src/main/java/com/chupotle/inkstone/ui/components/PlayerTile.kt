@@ -70,7 +70,14 @@ fun PlayerTile(
     onDismissFirstPlayer: () -> Unit = {},
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
-    val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
+    val tileBg = when {
+        isFirstPlayer -> EInkPalette.Ink
+        colorModeEnabled -> style.tintBackground
+        else -> EInkPalette.Paper
+    }
+    val tileFg = if (isFirstPlayer) EInkPalette.Paper else EInkPalette.Ink
+    val pillBg = tileFg
+    val pillFg = if (isFirstPlayer) EInkPalette.Ink else EInkPalette.Paper
     val headerInteraction = remember(player.id) { MutableInteractionSource() }
     val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
     val firstPlayerInteraction = remember(player.id) { MutableInteractionSource() }
@@ -105,16 +112,16 @@ fun PlayerTile(
 
             // Crisp 1-bit diagonal warning corner slashes when player is at lethal (0 life or 21+ cmd)
             if (player.isLethal) {
-                LethalCornerMarks(modifier = Modifier.fillMaxSize())
+                LethalCornerMarks(color = tileFg, modifier = Modifier.fillMaxSize())
             }
 
-            // Bold double inner frame when highlighted as First Player
+            // Crisp white inner frame on the inverted First Player tile
             if (isFirstPlayer) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(5.dp)
-                        .border(width = 2.5.dp, color = EInkPalette.Ink),
+                        .border(width = 2.5.dp, color = tileFg),
                 )
             }
 
@@ -143,7 +150,7 @@ fun PlayerTile(
                             fontFamily = InkstoneFonts.Display,
                             fontWeight = FontWeight.Black,
                             fontSize = symbolFontSize,
-                            color = EInkPalette.Ink,
+                            color = tileFg,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         modifier = Modifier.padding(start = 16.dp),
@@ -169,7 +176,7 @@ fun PlayerTile(
                             fontFamily = InkstoneFonts.Display,
                             fontWeight = FontWeight.Black,
                             fontSize = symbolFontSize,
-                            color = EInkPalette.Ink,
+                            color = tileFg,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         modifier = Modifier.padding(end = 16.dp),
@@ -185,8 +192,16 @@ fun PlayerTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                val headerBg = if (style.invertedHeader) EInkPalette.Ink else EInkPalette.Paper
-                val headerFg = if (style.invertedHeader) EInkPalette.Paper else EInkPalette.Ink
+                val headerBg = when {
+                    isFirstPlayer -> EInkPalette.Paper
+                    style.invertedHeader -> EInkPalette.Ink
+                    else -> EInkPalette.Paper
+                }
+                val headerFg = when {
+                    isFirstPlayer -> EInkPalette.Ink
+                    style.invertedHeader -> EInkPalette.Paper
+                    else -> EInkPalette.Ink
+                }
 
                 // Generous vertical touch target (~56dp+ tall) around the header badge
                 // without widening horizontally into the left (-) / right (+) life tap zones.
@@ -204,7 +219,7 @@ fun PlayerTile(
                     Row(
                         modifier = Modifier
                             .background(headerBg, shape = RoundedCornerShape(3.dp))
-                            .border(2.dp, EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                            .border(2.dp, tileFg, shape = RoundedCornerShape(3.dp))
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -237,7 +252,7 @@ fun PlayerTile(
                         lineHeight = lifeFontSize * 0.92f,
                         letterSpacing = (-2).sp,
                         fontFeatureSettings = "tnum",
-                        color = EInkPalette.Ink,
+                        color = tileFg,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
@@ -251,7 +266,7 @@ fun PlayerTile(
                         val deltaText = if (player.pendingDelta > 0) "+${player.pendingDelta}" else "${player.pendingDelta}"
                         Box(
                             modifier = Modifier
-                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .background(pillBg, shape = RoundedCornerShape(4.dp))
                                 .padding(horizontal = 10.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -262,7 +277,7 @@ fun PlayerTile(
                                     fontWeight = FontWeight.Black,
                                     fontSize = deltaFontSize,
                                     fontFeatureSettings = "tnum",
-                                    color = EInkPalette.Paper,
+                                    color = pillFg,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
@@ -272,7 +287,7 @@ fun PlayerTile(
                     isFirstPlayer -> {
                         Box(
                             modifier = Modifier
-                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .background(pillBg, shape = RoundedCornerShape(4.dp))
                                 .clickable(
                                     interactionSource = firstPlayerInteraction,
                                     indication = null,
@@ -288,7 +303,7 @@ fun PlayerTile(
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 12.sp,
                                     letterSpacing = 1.2.sp,
-                                    color = EInkPalette.Paper,
+                                    color = pillFg,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
@@ -303,7 +318,7 @@ fun PlayerTile(
                         }
                         Box(
                             modifier = Modifier
-                                .background(EInkPalette.Ink, shape = RoundedCornerShape(4.dp))
+                                .background(pillBg, shape = RoundedCornerShape(4.dp))
                                 .padding(horizontal = 10.dp, vertical = 3.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -314,7 +329,7 @@ fun PlayerTile(
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 11.sp,
                                     letterSpacing = 1.sp,
-                                    color = EInkPalette.Paper,
+                                    color = pillFg,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
@@ -333,7 +348,7 @@ fun PlayerTile(
                                     fontFamily = InkstoneFonts.Display,
                                     fontWeight = FontWeight.Black,
                                     fontSize = deltaFontSize,
-                                    color = EInkPalette.Ink,
+                                    color = tileFg,
                                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 ),
                             )
@@ -358,7 +373,7 @@ fun PlayerTile(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
                     CommanderDamageMark(
-                        color = EInkPalette.Ink,
+                        color = tileFg,
                         modifier = Modifier.size(cmdBadgeIconSize),
                     )
                     FlowRow(
@@ -373,17 +388,18 @@ fun PlayerTile(
                                 if (source.isPartner) append("B")
                             }
                             val damageLabel = if (isLethal) "$damage!" else damage.toString()
-                            val tagBg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
-                            val tagFg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
-                            val numBg = if (isLethal) EInkPalette.Ink else EInkPalette.Paper
-                            val numFg = if (isLethal) EInkPalette.Paper else EInkPalette.Ink
+                            val invertChip = isLethal xor isFirstPlayer
+                            val tagBg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
+                            val tagFg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
+                            val numBg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
+                            val numFg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
                             val chipShape = RoundedCornerShape(4.dp)
 
                             Row(
                                 modifier = Modifier
                                     .height(IntrinsicSize.Min)
                                     .clip(chipShape)
-                                    .border(2.dp, EInkPalette.Ink, shape = chipShape),
+                                    .border(2.dp, tileFg, shape = chipShape),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
@@ -638,7 +654,10 @@ internal fun SeatEmblemMark(
 }
 
 @Composable
-private fun LethalCornerMarks(modifier: Modifier = Modifier) {
+private fun LethalCornerMarks(
+    color: Color = EInkPalette.Ink,
+    modifier: Modifier = Modifier,
+) {
     Canvas(modifier = modifier.clipToBounds()) {
         val w = size.width
         val corner = 26.dp.toPx()
@@ -649,13 +668,13 @@ private fun LethalCornerMarks(modifier: Modifier = Modifier) {
         var d = step
         while (d <= corner) {
             drawLine(
-                color = EInkPalette.Ink,
+                color = color,
                 start = Offset(0f, d),
                 end = Offset(d, 0f),
                 strokeWidth = stroke,
             )
             drawLine(
-                color = EInkPalette.Ink,
+                color = color,
                 start = Offset(w - d, 0f),
                 end = Offset(w, d),
                 strokeWidth = stroke,
