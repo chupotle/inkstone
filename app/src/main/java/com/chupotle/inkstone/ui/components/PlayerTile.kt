@@ -99,16 +99,29 @@ fun PlayerTile(
                 .fillMaxSize()
                 .rotateLayout(rotation),
         ) {
+            val hasCmdDamage = nonZeroCmdDamage.isNotEmpty()
             val minSide = minOf(maxWidth, maxHeight)
+            val cmdBadgeIconSize = (minSide.value * 0.105f).coerceIn(16f, 26f).dp
+            val cmdBadgeTagFontSize = (minSide.value * 0.068f).coerceIn(11f, 16f).sp
+            val cmdBadgeFontSize = (minSide.value * 0.10f).coerceIn(15f, 24f).sp
+
+            // Budget vertical space for the center column so the life total and pending delta pill
+            // never clip or overlap the bottom commander damage row on small tiles.
+            val reservedBottomDp = if (hasCmdDamage) (cmdBadgeFontSize.value + 24f) else 0f
+            val availableCenterHeight = (maxHeight.value - reservedBottomDp).coerceAtLeast(96f)
+            val centerMinSide = minOf(maxWidth.value, availableCenterHeight)
+            val isTightCenter = availableCenterHeight < 165f
+
             val lifeString = player.lifeTotal.toString()
             val digitScale = if (lifeString.length >= 3) 0.80f else 1.0f
-            val lifeFontSize = (minSide.value * 0.56f * digitScale).coerceIn(48f, 132f).sp
-            val deltaFontSize = (minSide.value * 0.14f).coerceIn(16f, 26f).sp
-            val symbolFontSize = (minSide.value * 0.22f).coerceIn(28f, 48f).sp
-            val nameFontSize = (minSide.value * 0.082f).coerceIn(13f, 17f).sp
-            val cmdBadgeIconSize = (minSide.value * 0.105f).coerceIn(18f, 26f).dp
-            val cmdBadgeTagFontSize = (minSide.value * 0.068f).coerceIn(12f, 16f).sp
-            val cmdBadgeFontSize = (minSide.value * 0.10f).coerceIn(17f, 24f).sp
+            val lifeScaleFactor = if (isTightCenter) 0.50f else 0.56f
+            val lifeFontSize = (centerMinSide * lifeScaleFactor * digitScale).coerceIn(36f, 132f).sp
+            val deltaFontSize = (centerMinSide * 0.14f).coerceIn(13f, 26f).sp
+            val symbolFontSize = (minSide.value * 0.22f).coerceIn(26f, 48f).sp
+            val nameFontSize = (centerMinSide * 0.082f).coerceIn(11f, 17f).sp
+            val headerTopPad = if (isTightCenter) 4.dp else 16.dp
+            val headerBottomPad = if (isTightCenter) 4.dp else 8.dp
+            val statusTopSpacer = if (isTightCenter) 3.dp else 6.dp
 
             // Crisp 1-bit diagonal warning corner slashes when player is at lethal (0 life or 21+ cmd)
             if (player.isLethal) {
@@ -184,261 +197,266 @@ fun PlayerTile(
                 }
             }
 
-            // Centered large, bold tabletop-readable life total & tappable Cinzel player badge
+            // Non-overlapping vertical stack: center life/status region sits strictly above
+            // the bottom commander damage row so pending deltas never overlap badges.
             Column(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(bottom = if (nonZeroCmdDamage.isNotEmpty()) 18.dp else 0.dp),
+                modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
             ) {
-                val headerBg = when {
-                    isFirstPlayer -> EInkPalette.Paper
-                    style.invertedHeader -> EInkPalette.Ink
-                    else -> EInkPalette.Paper
-                }
-                val headerFg = when {
-                    isFirstPlayer -> EInkPalette.Ink
-                    style.invertedHeader -> EInkPalette.Paper
-                    else -> EInkPalette.Ink
+                // Centered large, bold tabletop-readable life total & tappable Cinzel player badge
+                Column(
+                    modifier = Modifier
+                        .weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    val headerBg = when {
+                        isFirstPlayer -> EInkPalette.Paper
+                        style.invertedHeader -> EInkPalette.Ink
+                        else -> EInkPalette.Paper
+                    }
+                    val headerFg = when {
+                        isFirstPlayer -> EInkPalette.Ink
+                        style.invertedHeader -> EInkPalette.Paper
+                        else -> EInkPalette.Ink
+                    }
+
+                    // Generous vertical touch target around the header badge without widening
+                    // horizontally into the left (-) / right (+) life tap zones.
+                    Box(
+                        modifier = Modifier
+                            .semantics { contentDescription = "Commander damage for ${player.name}" }
+                            .clickable(
+                                interactionSource = headerInteraction,
+                                indication = null,
+                                onClick = onOpenCommanderDamage,
+                            )
+                            .padding(top = headerTopPad, bottom = headerBottomPad),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .background(headerBg, shape = RoundedCornerShape(3.dp))
+                                .border(2.dp, tileFg, shape = RoundedCornerShape(3.dp))
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SeatEmblemMark(
+                                emblem = style.emblem,
+                                color = headerFg,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = player.name.uppercase(),
+                                style = TextStyle(
+                                    fontFamily = InkstoneFonts.Heading,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = nameFontSize,
+                                    letterSpacing = 1.4.sp,
+                                    color = headerFg,
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                ),
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = lifeString,
+                        style = TextStyle(
+                            fontFamily = InkstoneFonts.Display,
+                            fontWeight = FontWeight.Black,
+                            fontSize = lifeFontSize,
+                            lineHeight = lifeFontSize * 0.92f,
+                            letterSpacing = (-2).sp,
+                            fontFeatureSettings = "tnum",
+                            color = tileFg,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                    )
+
+                    Spacer(modifier = Modifier.height(statusTopSpacer))
+
+                    // Status slot below life total: pending delta takes priority, then First Player, then Lethal flag
+                    val hasDelta = player.pendingDelta != 0
+                    when {
+                        hasDelta -> {
+                            val deltaText = if (player.pendingDelta > 0) "+${player.pendingDelta}" else "${player.pendingDelta}"
+                            Box(
+                                modifier = Modifier
+                                    .background(pillBg, shape = RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = deltaText,
+                                    style = TextStyle(
+                                        fontFamily = InkstoneFonts.Display,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = deltaFontSize,
+                                        fontFeatureSettings = "tnum",
+                                        color = pillFg,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+
+                        isFirstPlayer -> {
+                            Box(
+                                modifier = Modifier
+                                    .background(pillBg, shape = RoundedCornerShape(4.dp))
+                                    .clickable(
+                                        interactionSource = firstPlayerInteraction,
+                                        indication = null,
+                                        onClick = onDismissFirstPlayer,
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = "GOES FIRST",
+                                    style = TextStyle(
+                                        fontFamily = InkstoneFonts.Heading,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 12.sp,
+                                        letterSpacing = 1.2.sp,
+                                        color = pillFg,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+
+                        player.isLethal -> {
+                            val lethalLabel = when {
+                                player.isLethalLife && player.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
+                                player.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
+                                else -> "LETHAL · 0 LIFE"
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .background(pillBg, shape = RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = lethalLabel,
+                                    style = TextStyle(
+                                        fontFamily = InkstoneFonts.Heading,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 11.sp,
+                                        letterSpacing = 1.sp,
+                                        color = pillFg,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+
+                        else -> {
+                            // Reserve steady vertical height so the life numeral never jumps
+                            Box(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = " ",
+                                    style = TextStyle(
+                                        fontFamily = InkstoneFonts.Display,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = deltaFontSize,
+                                        color = tileFg,
+                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                    ),
+                                )
+                            }
+                        }
+                    }
                 }
 
-                // Generous vertical touch target (~56dp+ tall) around the header badge
-                // without widening horizontally into the left (-) / right (+) life tap zones.
-                Box(
-                    modifier = Modifier
-                        .semantics { contentDescription = "Commander damage for ${player.name}" }
-                        .clickable(
-                            interactionSource = headerInteraction,
-                            indication = null,
-                            onClick = onOpenCommanderDamage,
-                        )
-                        .padding(top = 20.dp, bottom = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+                // Stark monochrome commander damage badges (only shown when non-zero):
+                // Leading crossed-swords icon + split-pill seat number & damage chips (e.g. [P2|7])
+                if (hasCmdDamage) {
                     Row(
                         modifier = Modifier
-                            .background(headerBg, shape = RoundedCornerShape(3.dp))
-                            .border(2.dp, tileFg, shape = RoundedCornerShape(3.dp))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SeatEmblemMark(
-                            emblem = style.emblem,
-                            color = headerFg,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = player.name.uppercase(),
-                            style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = nameFontSize,
-                                letterSpacing = 1.4.sp,
-                                color = headerFg,
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            .padding(top = 2.dp, bottom = 8.dp, start = 12.dp, end = 12.dp)
+                            .clickable(
+                                interactionSource = cmdBadgesInteraction,
+                                indication = null,
+                                onClick = onOpenCommanderDamage,
                             ),
-                        )
-                    }
-                }
-
-                Text(
-                    text = lifeString,
-                    style = TextStyle(
-                        fontFamily = InkstoneFonts.Display,
-                        fontWeight = FontWeight.Black,
-                        fontSize = lifeFontSize,
-                        lineHeight = lifeFontSize * 0.92f,
-                        letterSpacing = (-2).sp,
-                        fontFeatureSettings = "tnum",
-                        color = tileFg,
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                // Status slot below life total: pending delta takes priority, then First Player, then Lethal flag
-                val hasDelta = player.pendingDelta != 0
-                when {
-                    hasDelta -> {
-                        val deltaText = if (player.pendingDelta > 0) "+${player.pendingDelta}" else "${player.pendingDelta}"
-                        Box(
-                            modifier = Modifier
-                                .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                .padding(horizontal = 10.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = deltaText,
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Display,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = deltaFontSize,
-                                    fontFeatureSettings = "tnum",
-                                    color = pillFg,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
-
-                    isFirstPlayer -> {
-                        Box(
-                            modifier = Modifier
-                                .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                .clickable(
-                                    interactionSource = firstPlayerInteraction,
-                                    indication = null,
-                                    onClick = onDismissFirstPlayer,
-                                )
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = "GOES FIRST",
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Heading,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp,
-                                    letterSpacing = 1.2.sp,
-                                    color = pillFg,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
-
-                    player.isLethal -> {
-                        val lethalLabel = when {
-                            player.isLethalLife && player.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
-                            player.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
-                            else -> "LETHAL · 0 LIFE"
-                        }
-                        Box(
-                            modifier = Modifier
-                                .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = lethalLabel,
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Heading,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 1.sp,
-                                    color = pillFg,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
-
-                    else -> {
-                        // Reserve steady vertical height so the life numeral never jumps
-                        Box(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = " ",
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Display,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = deltaFontSize,
-                                    color = tileFg,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Stark monochrome commander damage badges (only shown when non-zero):
-            // Leading crossed-swords icon + split-pill seat number & damage chips (e.g. [P2|7])
-            if (nonZeroCmdDamage.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp, start = 12.dp, end = 12.dp)
-                        .clickable(
-                            interactionSource = cmdBadgesInteraction,
-                            indication = null,
-                            onClick = onOpenCommanderDamage,
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                ) {
-                    CommanderDamageMark(
-                        color = tileFg,
-                        modifier = Modifier.size(cmdBadgeIconSize),
-                    )
-                    FlowRow(
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        nonZeroCmdDamage.forEach { (source, damage) ->
-                            val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
-                            val seatTag = buildString {
-                                append("P")
-                                append(source.attackerId + 1)
-                                if (source.isPartner) append("B")
-                            }
-                            val damageLabel = if (isLethal) "$damage!" else damage.toString()
-                            val invertChip = isLethal xor isFirstPlayer
-                            val tagBg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
-                            val tagFg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
-                            val numBg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
-                            val numFg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
-                            val chipShape = RoundedCornerShape(4.dp)
-
-                            Row(
-                                modifier = Modifier
-                                    .height(IntrinsicSize.Min)
-                                    .clip(chipShape)
-                                    .border(2.dp, tileFg, shape = chipShape),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .background(tagBg)
-                                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = seatTag,
-                                        style = TextStyle(
-                                            fontFamily = InkstoneFonts.Heading,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = cmdBadgeTagFontSize,
-                                            letterSpacing = 0.5.sp,
-                                            color = tagFg,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                        CommanderDamageMark(
+                            color = tileFg,
+                            modifier = Modifier.size(cmdBadgeIconSize),
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            nonZeroCmdDamage.forEach { (source, damage) ->
+                                val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
+                                val seatTag = buildString {
+                                    append("P")
+                                    append(source.attackerId + 1)
+                                    if (source.isPartner) append("B")
                                 }
-                                Box(
+                                val damageLabel = if (isLethal) "$damage!" else damage.toString()
+                                val invertChip = isLethal xor isFirstPlayer
+                                val tagBg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
+                                val tagFg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
+                                val numBg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
+                                val numFg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
+                                val chipShape = RoundedCornerShape(4.dp)
+
+                                Row(
                                     modifier = Modifier
-                                        .fillMaxHeight()
-                                        .background(numBg)
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    contentAlignment = Alignment.Center,
+                                        .height(IntrinsicSize.Min)
+                                        .clip(chipShape)
+                                        .border(2.dp, tileFg, shape = chipShape),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(
-                                        text = damageLabel,
-                                        style = TextStyle(
-                                            fontFamily = InkstoneFonts.Display,
-                                            fontWeight = FontWeight.Black,
-                                            fontSize = cmdBadgeFontSize,
-                                            fontFeatureSettings = "tnum",
-                                            color = numFg,
-                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                        ),
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .background(tagBg)
+                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = seatTag,
+                                            style = TextStyle(
+                                                fontFamily = InkstoneFonts.Heading,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontSize = cmdBadgeTagFontSize,
+                                                letterSpacing = 0.5.sp,
+                                                color = tagFg,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .background(numBg)
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            text = damageLabel,
+                                            style = TextStyle(
+                                                fontFamily = InkstoneFonts.Display,
+                                                fontWeight = FontWeight.Black,
+                                                fontSize = cmdBadgeFontSize,
+                                                fontFeatureSettings = "tnum",
+                                                color = numFg,
+                                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         }
