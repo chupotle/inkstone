@@ -41,7 +41,6 @@ import com.chupotle.inkstone.model.TableLayout
 import com.chupotle.inkstone.model.TableLayouts
 import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
-import com.chupotle.inkstone.updater.InAppUpdateRow
 
 private sealed interface PendingResetAction {
     data object ResetGame : PendingResetAction
@@ -333,9 +332,6 @@ fun GameMenuDialog(
                     }
                 }
             }
-
-            // Debug-only GitHub Releases updater (no-op in release / Play Store builds)
-            InAppUpdateRow(modifier = Modifier.fillMaxWidth())
         }
     }
 }
