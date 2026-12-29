@@ -36,17 +36,7 @@ object InkstoneFonts {
     )
 }
 
-enum class SeatEmblem {
-    PLAINS,
-    ISLAND,
-    MOUNTAIN,
-    FOREST,
-    SWAMP,
-    COLORLESS,
-}
-
 data class PlayerStyle(
-    val emblem: SeatEmblem,
     val invertedHeader: Boolean,
     val tintBackground: Color,
 )
@@ -58,39 +48,33 @@ data class PlayerStyle(
  */
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
-        // Seat 1 — Plains / Paper Ivory (~97% Y)
+        // Seat 1 — Paper Ivory (~97% Y)
         PlayerStyle(
-            emblem = SeatEmblem.PLAINS,
             invertedHeader = true,
             tintBackground = Color(0xFFFDF9EC),
         ),
-        // Seat 2 — Island / Pale Ice (~91% Y)
+        // Seat 2 — Pale Ice (~91% Y)
         PlayerStyle(
-            emblem = SeatEmblem.ISLAND,
             invertedHeader = false,
             tintBackground = Color(0xFFDCECF6),
         ),
-        // Seat 3 — Mountain / Blush Clay (~89% Y)
+        // Seat 3 — Blush Clay (~89% Y)
         PlayerStyle(
-            emblem = SeatEmblem.MOUNTAIN,
             invertedHeader = false,
             tintBackground = Color(0xFFF7DDD5),
         ),
-        // Seat 4 — Forest / Whisper Sage (~93% Y)
+        // Seat 4 — Whisper Sage (~93% Y)
         PlayerStyle(
-            emblem = SeatEmblem.FOREST,
             invertedHeader = true,
             tintBackground = Color(0xFFE4F2E0),
         ),
-        // Seat 5 — Swamp / Mist Lilac (~87% Y)
+        // Seat 5 — Mist Lilac (~87% Y)
         PlayerStyle(
-            emblem = SeatEmblem.SWAMP,
             invertedHeader = true,
             tintBackground = Color(0xFFE3DAEE),
         ),
-        // Seat 6 — Artifact / Crisp Mist (~95% Y)
+        // Seat 6 — Crisp Mist (~95% Y)
         PlayerStyle(
-            emblem = SeatEmblem.COLORLESS,
             invertedHeader = false,
             tintBackground = Color(0xFFEFF3F5),
         ),
