@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         applicationId = "com.chupotle.inkstone"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
@@ -26,6 +26,9 @@ android {
             keyPassword = "android"
         }
         create("release") {
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
             val envStore = System.getenv("RELEASE_STORE_FILE")
             if (!envStore.isNullOrBlank()) {
                 storeFile = file(envStore)
@@ -49,11 +52,20 @@ android {
         }
         release {
             signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+            // Keep release DEX and resource names unobfuscated so static scanners
+            // (including Play Protect) can inspect classes directly rather than seeing
+            // minified single-letter symbols.
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "META-INF/{AL2.0,LGPL2.1}",
             )
         }
     }
@@ -69,6 +81,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
