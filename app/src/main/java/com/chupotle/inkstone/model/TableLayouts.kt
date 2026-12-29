@@ -27,7 +27,24 @@ data class TableLayout(
     val seats: List<SeatPlacement>,
     val hubCenterX: Float = 0.5f,
     val hubCenterY: Float = 0.5f,
-)
+) {
+    /**
+     * Returns true when the center hub button sits along the middle of [seat]'s rotated top edge
+     * (facing the center of the table) rather than at a corner or away from the seat.
+     */
+    fun hubOverlapsSeatTopCenter(seat: SeatPlacement): Boolean {
+        if (seat.widthFraction <= 0f || seat.heightFraction <= 0f) return false
+        val relX = (hubCenterX - seat.leftFraction) / seat.widthFraction
+        val relY = (hubCenterY - seat.topFraction) / seat.heightFraction
+        val (localU, localV) = when (seat.rotation) {
+            SeatRotation.DEG_0 -> relX to relY
+            SeatRotation.DEG_180 -> (1f - relX) to (1f - relY)
+            SeatRotation.DEG_90 -> relY to (1f - relX)
+            SeatRotation.DEG_270 -> (1f - relY) to relX
+        }
+        return kotlin.math.abs(localV) < 0.05f && localU in 0.20f..0.80f
+    }
+}
 
 object TableLayouts {
     val supportedPlayerCounts: List<Int> = listOf(2, 3, 4, 5, 6)

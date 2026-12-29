@@ -58,6 +58,7 @@ data class GameState(
     ),
     val isMenuOpen: Boolean = false,
     val commanderDamageTargetId: Int? = null,
+    val pendingCommanderDeltas: Map<CommanderSource, Int> = emptyMap(),
     val linkCommanderDamageToLife: Boolean = true,
     val firstPlayerId: Int? = null,
     val colorModeEnabled: Boolean = false,
@@ -68,6 +69,17 @@ data class GameState(
 
     val commanderDamageTarget: PlayerState?
         get() = commanderDamageTargetId?.let { id -> players.firstOrNull { it.id == id } }
+
+    /**
+     * True once any player has moved off starting life, received commander damage,
+     * or enabled partner tracking—used to guard destructive menu changes.
+     */
+    val hasActiveGameProgress: Boolean
+        get() = players.any {
+            it.lifeTotal != config.startingLife ||
+                it.commanderDamageReceived.isNotEmpty() ||
+                it.hasPartnerCommander
+        }
 
     companion object {
         fun createInitialPlayers(count: Int, startingLife: Int): List<PlayerState> {

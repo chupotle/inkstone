@@ -43,11 +43,18 @@ import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import com.chupotle.inkstone.updater.InAppUpdateRow
 
+private sealed interface PendingResetAction {
+    data object ResetGame : PendingResetAction
+    data class ChangePlayerCount(val count: Int) : PendingResetAction
+    data class ChangeStartingLife(val startingLife: Int) : PendingResetAction
+}
+
 @Composable
 fun GameMenuDialog(
     config: GameConfig,
     colorModeEnabled: Boolean,
     keepScreenAwake: Boolean,
+    hasActiveGameProgress: Boolean,
     onSelectPlayerCount: (Int) -> Unit,
     onSelectLayout: (String) -> Unit,
     onSelectStartingLife: (Int) -> Unit,
@@ -58,7 +65,7 @@ fun GameMenuDialog(
     onResetGame: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var awaitingResetConfirm by remember { mutableStateOf(false) }
+    var pendingReset by remember { mutableStateOf<PendingResetAction?>(null) }
     val backdropInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
 
@@ -87,8 +94,8 @@ fun GameMenuDialog(
                     onClick = {},
                 )
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // Header
             Row(
@@ -99,7 +106,7 @@ fun GameMenuDialog(
                 Text(
                     text = "INKSTONE",
                     fontFamily = InkstoneFonts.Heading,
-                    fontSize = 24.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 2.sp,
                     color = EInkPalette.Ink,
@@ -113,16 +120,79 @@ fun GameMenuDialog(
 
             HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
 
-            // Player Count Selector
+            // Frequent mid-game actions sit at the top to avoid scrolling on e-ink.
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "PLAYERS",
-                    fontFamily = InkstoneFonts.Heading,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = EInkPalette.Ink,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EInkButton(
+                        label = "FIRST PLAYER",
+                        selected = false,
+                        onClick = {
+                            pendingReset = null
+                            onPickFirstPlayer()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EInkButton(
+                        label = "REFRESH E-INK",
+                        selected = false,
+                        onClick = {
+                            pendingReset = null
+                            onRefreshScreen()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Inline confirmation bar for Reset Game and mid-game Players / Starting Life changes
+                val activeConfirm = pendingReset
+                if (activeConfirm == null) {
+                    EInkButton(
+                        label = "RESET GAME",
+                        selected = false,
+                        onClick = { pendingReset = PendingResetAction.ResetGame },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    val confirmLabel = when (activeConfirm) {
+                        PendingResetAction.ResetGame -> "CONFIRM RESET"
+                        is PendingResetAction.ChangePlayerCount -> "RESET TO ${activeConfirm.count} PLAYERS"
+                        is PendingResetAction.ChangeStartingLife -> "RESET TO ${activeConfirm.startingLife} LIFE"
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        EInkButton(
+                            label = "CANCEL",
+                            selected = false,
+                            onClick = { pendingReset = null },
+                            modifier = Modifier.weight(1f),
+                        )
+                        EInkButton(
+                            label = confirmLabel,
+                            selected = true,
+                            onClick = {
+                                pendingReset = null
+                                when (activeConfirm) {
+                                    PendingResetAction.ResetGame -> onResetGame()
+                                    is PendingResetAction.ChangePlayerCount -> onSelectPlayerCount(activeConfirm.count)
+                                    is PendingResetAction.ChangeStartingLife -> onSelectStartingLife(activeConfirm.startingLife)
+                                }
+                            },
+                            modifier = Modifier.weight(1.8f),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
+
+            // Player Count Selector
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel("PLAYERS")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,8 +202,14 @@ fun GameMenuDialog(
                             label = count.toString(),
                             selected = config.playerCount == count,
                             onClick = {
-                                awaitingResetConfirm = false
-                                onSelectPlayerCount(count)
+                                if (count == config.playerCount) {
+                                    pendingReset = null
+                                } else if (hasActiveGameProgress) {
+                                    pendingReset = PendingResetAction.ChangePlayerCount(count)
+                                } else {
+                                    pendingReset = null
+                                    onSelectPlayerCount(count)
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -145,15 +221,8 @@ fun GameMenuDialog(
             val availableLayouts = remember(config.playerCount) {
                 TableLayouts.forPlayerCount(config.playerCount)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "SEATING LAYOUT",
-                    fontFamily = InkstoneFonts.Heading,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = EInkPalette.Ink,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel("SEATING LAYOUT")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -163,7 +232,7 @@ fun GameMenuDialog(
                             layout = layout,
                             selected = config.layoutId == layout.id,
                             onClick = {
-                                awaitingResetConfirm = false
+                                pendingReset = null
                                 onSelectLayout(layout.id)
                             },
                             modifier = Modifier.weight(1f),
@@ -173,15 +242,8 @@ fun GameMenuDialog(
             }
 
             // Starting Life Selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "STARTING LIFE",
-                    fontFamily = InkstoneFonts.Heading,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = EInkPalette.Ink,
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel("STARTING LIFE")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,8 +253,14 @@ fun GameMenuDialog(
                             label = preset.label,
                             selected = config.startingLife == preset.value,
                             onClick = {
-                                awaitingResetConfirm = false
-                                onSelectStartingLife(preset.value)
+                                if (preset.value == config.startingLife) {
+                                    pendingReset = null
+                                } else if (hasActiveGameProgress) {
+                                    pendingReset = PendingResetAction.ChangeStartingLife(preset.value)
+                                } else {
+                                    pendingReset = null
+                                    onSelectStartingLife(preset.value)
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -200,131 +268,69 @@ fun GameMenuDialog(
                 }
             }
 
-            // Display Mode Toggle (defaults to B&W for e-ink)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "DISPLAY",
-                    fontFamily = InkstoneFonts.Heading,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = EInkPalette.Ink,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EInkButton(
-                        label = "B&W (E-INK)",
-                        selected = !colorModeEnabled,
-                        onClick = {
-                            awaitingResetConfirm = false
-                            onSetColorModeEnabled(false)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    EInkButton(
-                        label = "COLOR TINTS",
-                        selected = colorModeEnabled,
-                        onClick = {
-                            awaitingResetConfirm = false
-                            onSetColorModeEnabled(true)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            // Screen Sleep Toggle (defaults to disabled so the e-ink display stays awake during games)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "SCREEN SLEEP",
-                    fontFamily = InkstoneFonts.Heading,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp,
-                    color = EInkPalette.Ink,
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    EInkButton(
-                        label = "DISABLE SLEEP",
-                        selected = keepScreenAwake,
-                        onClick = {
-                            awaitingResetConfirm = false
-                            onSetKeepScreenAwake(true)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                    EInkButton(
-                        label = "ALLOW SLEEP",
-                        selected = !keepScreenAwake,
-                        onClick = {
-                            awaitingResetConfirm = false
-                            onSetKeepScreenAwake(false)
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
-
-            // Quick tabletop utilities: First Player picker + E-Ink Clear Ghosting refresh
+            // Compact Display + Screen Sleep toggles side by side
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                EInkButton(
-                    label = "FIRST PLAYER",
-                    selected = false,
-                    onClick = {
-                        awaitingResetConfirm = false
-                        onPickFirstPlayer()
-                    },
+                Column(
                     modifier = Modifier.weight(1f),
-                )
-                EInkButton(
-                    label = "REFRESH E-INK",
-                    selected = false,
-                    onClick = {
-                        awaitingResetConfirm = false
-                        onRefreshScreen()
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            // Two-tap Reset Confirmation
-            if (!awaitingResetConfirm) {
-                EInkButton(
-                    label = "RESET GAME",
-                    selected = true,
-                    onClick = { awaitingResetConfirm = true },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    EInkButton(
-                        label = "CANCEL",
-                        selected = false,
-                        onClick = { awaitingResetConfirm = false },
-                        modifier = Modifier.weight(1f),
-                    )
-                    EInkButton(
-                        label = "CONFIRM RESET",
-                        selected = true,
-                        onClick = {
-                            awaitingResetConfirm = false
-                            onResetGame()
-                        },
-                        modifier = Modifier.weight(1.6f),
-                    )
+                    SectionLabel("DISPLAY")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        EInkButton(
+                            label = "B&W",
+                            selected = !colorModeEnabled,
+                            onClick = {
+                                pendingReset = null
+                                onSetColorModeEnabled(false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        EInkButton(
+                            label = "TINTS",
+                            selected = colorModeEnabled,
+                            onClick = {
+                                pendingReset = null
+                                onSetColorModeEnabled(true)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SectionLabel("SCREEN")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        EInkButton(
+                            label = "STAY ON",
+                            selected = keepScreenAwake,
+                            onClick = {
+                                pendingReset = null
+                                onSetKeepScreenAwake(true)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        EInkButton(
+                            label = "SLEEP",
+                            selected = !keepScreenAwake,
+                            onClick = {
+                                pendingReset = null
+                                onSetKeepScreenAwake(false)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
 
@@ -332,6 +338,18 @@ fun GameMenuDialog(
             InAppUpdateRow(modifier = Modifier.fillMaxWidth())
         }
     }
+}
+
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        fontFamily = InkstoneFonts.Heading,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.ExtraBold,
+        letterSpacing = 1.2.sp,
+        color = EInkPalette.Ink,
+    )
 }
 
 @Composable
@@ -354,12 +372,12 @@ private fun EInkButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.ExtraBold,
             color = fg,
             maxLines = 1,
@@ -387,11 +405,11 @@ private fun LayoutPreviewOption(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(8.dp),
+            .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Canvas(modifier = Modifier.size(width = 36.dp, height = 48.dp)) {
+        Canvas(modifier = Modifier.size(width = 32.dp, height = 42.dp)) {
             val stroke = 1.75.dp.toPx()
             val tickThickness = 3.dp.toPx()
             val inset = 2.5.dp.toPx()

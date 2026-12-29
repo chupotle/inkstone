@@ -166,4 +166,60 @@ class GameViewModelTest {
         assertTrue(vm2.state.value.colorModeEnabled)
         assertFalse(vm2.state.value.keepScreenAwake)
     }
+
+    @Test
+    fun hasActiveGameProgressTracksLifeCommanderDamageAndPartners() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        assertFalse(vm.state.value.hasActiveGameProgress)
+
+        // Life change marks progress
+        vm.adjustLife(playerId = 0, delta = -1)
+        assertTrue(vm.state.value.hasActiveGameProgress)
+
+        // Returning to starting life clears progress
+        vm.adjustLife(playerId = 0, delta = 1)
+        assertFalse(vm.state.value.hasActiveGameProgress)
+
+        // Unlinked commander damage marks progress even if life stays at starting life
+        vm.toggleLinkCommanderDamageToLife()
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, delta = 3)
+        assertTrue(vm.state.value.hasActiveGameProgress)
+
+        vm.resetGame()
+        assertFalse(vm.state.value.hasActiveGameProgress)
+
+        // Enabling a partner commander marks progress
+        vm.togglePartnerCommander(playerId = 2)
+        assertTrue(vm.state.value.hasActiveGameProgress)
+    }
+
+    @Test
+    fun pendingCommanderDeltasAccumulateCancelAtZeroAndClearOnClose() {
+        val vm = GameViewModel(pendingDeltaClearDelayMs = 0L)
+        val primary = com.chupotle.inkstone.model.CommanderSource(attackerId = 1, isPartner = false)
+        val partner = com.chupotle.inkstone.model.CommanderSource(attackerId = 1, isPartner = true)
+
+        vm.openCommanderDamage(targetPlayerId = 0)
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, isPartner = false, delta = 5)
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, isPartner = false, delta = 2)
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, isPartner = true, delta = 3)
+
+        assertEquals(7, vm.state.value.pendingCommanderDeltas[primary])
+        assertEquals(3, vm.state.value.pendingCommanderDeltas[partner])
+
+        // Undoing back to net 0 removes that source's pending delta pill
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, isPartner = true, delta = -3)
+        assertFalse(partner in vm.state.value.pendingCommanderDeltas)
+        assertEquals(7, vm.state.value.pendingCommanderDeltas[primary])
+
+        // Explicit clear removes the single source
+        vm.clearPendingCommanderDelta(primary)
+        assertTrue(vm.state.value.pendingCommanderDeltas.isEmpty())
+
+        // Closing commander damage mode clears any remaining pending deltas
+        vm.adjustCommanderDamage(targetPlayerId = 0, attackerId = 1, isPartner = false, delta = 4)
+        assertEquals(4, vm.state.value.pendingCommanderDeltas[primary])
+        vm.closeCommanderDamage()
+        assertTrue(vm.state.value.pendingCommanderDeltas.isEmpty())
+    }
 }

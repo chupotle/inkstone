@@ -1,9 +1,10 @@
 package com.chupotle.inkstone.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -26,13 +27,16 @@ import com.chupotle.inkstone.ui.theme.EInkPalette
 /**
  * Central Lotus-style hub button sitting at the intersection of player tiles.
  * Switches to an inverted close (✕) button while in Table-Wide Commander Damage mode.
+ * Supports an optional long-press gesture for instant e-ink screen refresh.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CenterHubButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     isDismissMode: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val bg = if (isDismissMode) EInkPalette.Ink else EInkPalette.Paper
@@ -45,12 +49,17 @@ fun CenterHubButton(
             .background(bg)
             .border(width = 3.5.dp, color = EInkPalette.Ink, shape = CircleShape)
             .semantics {
-                contentDescription = if (isDismissMode) "Exit commander damage mode" else "Open game menu"
+                contentDescription = when {
+                    isDismissMode -> "Exit commander damage mode"
+                    onLongClick != null -> "Open game menu, long press to refresh e-ink"
+                    else -> "Open game menu"
+                }
             }
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
+                onLongClick = onLongClick,
             ),
         contentAlignment = Alignment.Center,
     ) {

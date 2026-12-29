@@ -24,6 +24,7 @@ class GameViewModel(
     val state: StateFlow<GameState> = _state.asStateFlow()
 
     private val pendingClearJobs = mutableMapOf<Int, Job>()
+    private val pendingCmdClearJobs = mutableMapOf<CommanderSource, Job>()
 
     private inline fun updateAndPersist(transform: (GameState) -> GameState) {
         var updated: GameState? = null
@@ -75,7 +76,18 @@ class GameViewModel(
         }
     }
 
+    fun clearPendingCommanderDelta(source: CommanderSource) {
+        _state.update { current ->
+            if (source !in current.pendingCommanderDeltas) {
+                current
+            } else {
+                current.copy(pendingCommanderDeltas = current.pendingCommanderDeltas - source)
+            }
+        }
+    }
+
     fun pickFirstPlayer(selectedId: Int? = null) {
+        cancelAllPendingCommanderJobs()
         updateAndPersist { current ->
             val count = current.players.size
             if (count == 0) {
@@ -86,6 +98,7 @@ class GameViewModel(
                     firstPlayerId = picked,
                     isMenuOpen = false,
                     commanderDamageTargetId = null,
+                    pendingCommanderDeltas = emptyMap(),
                 )
             }
         }
@@ -96,12 +109,14 @@ class GameViewModel(
     }
 
     fun openCommanderDamage(targetPlayerId: Int) {
+        cancelAllPendingCommanderJobs()
         _state.update { current ->
             if (current.players.none { it.id == targetPlayerId }) {
                 current
             } else {
                 current.copy(
                     commanderDamageTargetId = targetPlayerId,
+                    pendingCommanderDeltas = emptyMap(),
                     isMenuOpen = false,
                 )
             }
@@ -109,7 +124,13 @@ class GameViewModel(
     }
 
     fun closeCommanderDamage() {
-        _state.update { it.copy(commanderDamageTargetId = null) }
+        cancelAllPendingCommanderJobs()
+        _state.update {
+            it.copy(
+                commanderDamageTargetId = null,
+                pendingCommanderDeltas = emptyMap(),
+            )
+        }
     }
 
     fun toggleLinkCommanderDamageToLife() {
@@ -146,12 +167,14 @@ class GameViewModel(
     ) {
         if (delta == 0) return
 
+        val source = CommanderSource(attackerId = attackerId, isPartner = isPartner)
+        var appliedDelta = 0
+
         updateAndPersist { current ->
             val target = current.players.firstOrNull { it.id == targetPlayerId } ?: return@updateAndPersist current
-            val source = CommanderSource(attackerId = attackerId, isPartner = isPartner)
             val previous = target.commanderDamageReceived[source] ?: 0
             val updated = (previous + delta).coerceAtLeast(0)
-            val appliedDelta = updated - previous
+            appliedDelta = updated - previous
             if (appliedDelta == 0) return@updateAndPersist current
 
             val updatedMap = target.commanderDamageReceived.toMutableMap().apply {
@@ -168,6 +191,15 @@ class GameViewModel(
                 target.lifeTotal
             }
 
+            val nextPendingDelta = (current.pendingCommanderDeltas[source] ?: 0) + appliedDelta
+            val updatedPendingDeltas = current.pendingCommanderDeltas.toMutableMap().apply {
+                if (nextPendingDelta == 0) {
+                    remove(source)
+                } else {
+                    put(source, nextPendingDelta)
+                }
+            }
+
             current.copy(
                 players = current.players.map { player ->
                     if (player.id == targetPlayerId) {
@@ -179,8 +211,19 @@ class GameViewModel(
                         player
                     }
                 },
+                pendingCommanderDeltas = updatedPendingDeltas,
                 firstPlayerId = null,
             )
+        }
+
+        if (appliedDelta != 0) {
+            pendingCmdClearJobs[source]?.cancel()
+            if (pendingDeltaClearDelayMs > 0L) {
+                pendingCmdClearJobs[source] = viewModelScope.launch {
+                    delay(pendingDeltaClearDelayMs)
+                    clearPendingCommanderDelta(source)
+                }
+            }
         }
     }
 
@@ -198,6 +241,7 @@ class GameViewModel(
                 config = newConfig,
                 players = GameState.createInitialPlayers(playerCount, newConfig.startingLife),
                 commanderDamageTargetId = null,
+                pendingCommanderDeltas = emptyMap(),
                 firstPlayerId = null,
             )
         }
@@ -224,6 +268,7 @@ class GameViewModel(
                 config = newConfig,
                 players = GameState.createInitialPlayers(newConfig.playerCount, startingLife),
                 commanderDamageTargetId = null,
+                pendingCommanderDeltas = emptyMap(),
                 firstPlayerId = null,
             )
         }
@@ -239,6 +284,7 @@ class GameViewModel(
                 ),
                 isMenuOpen = false,
                 commanderDamageTargetId = null,
+                pendingCommanderDeltas = emptyMap(),
                 firstPlayerId = null,
             )
         }
@@ -248,9 +294,15 @@ class GameViewModel(
         _state.update { it.copy(isMenuOpen = open) }
     }
 
+    private fun cancelAllPendingCommanderJobs() {
+        pendingCmdClearJobs.values.forEach { it.cancel() }
+        pendingCmdClearJobs.clear()
+    }
+
     private fun cancelAllPendingJobs() {
         pendingClearJobs.values.forEach { it.cancel() }
         pendingClearJobs.clear()
+        cancelAllPendingCommanderJobs()
     }
 
     class Factory(private val store: GameStateStore) : ViewModelProvider.Factory {

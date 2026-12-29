@@ -37,7 +37,6 @@ object InkstoneFonts {
 }
 
 data class PlayerStyle(
-    val invertedHeader: Boolean,
     val tintBackground: Color,
 )
 
@@ -49,35 +48,17 @@ data class PlayerStyle(
 object PlayerStyles {
     val seatStyles: List<PlayerStyle> = listOf(
         // Seat 1 — Paper Ivory (~97% Y)
-        PlayerStyle(
-            invertedHeader = true,
-            tintBackground = Color(0xFFFDF9EC),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFFDF9EC)),
         // Seat 2 — Pale Ice (~91% Y)
-        PlayerStyle(
-            invertedHeader = false,
-            tintBackground = Color(0xFFDCECF6),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFDCECF6)),
         // Seat 3 — Blush Clay (~89% Y)
-        PlayerStyle(
-            invertedHeader = false,
-            tintBackground = Color(0xFFF7DDD5),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFF7DDD5)),
         // Seat 4 — Whisper Sage (~93% Y)
-        PlayerStyle(
-            invertedHeader = true,
-            tintBackground = Color(0xFFE4F2E0),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFE4F2E0)),
         // Seat 5 — Mist Lilac (~87% Y)
-        PlayerStyle(
-            invertedHeader = true,
-            tintBackground = Color(0xFFE3DAEE),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFE3DAEE)),
         // Seat 6 — Crisp Mist (~95% Y)
-        PlayerStyle(
-            invertedHeader = false,
-            tintBackground = Color(0xFFEFF3F5),
-        ),
+        PlayerStyle(tintBackground = Color(0xFFEFF3F5)),
     )
 
     fun forSeat(seatIndex: Int): PlayerStyle =
