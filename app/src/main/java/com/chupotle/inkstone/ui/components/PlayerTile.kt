@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.PlayerState
@@ -61,6 +63,7 @@ fun PlayerTile(
     modifier: Modifier = Modifier,
     isFirstPlayer: Boolean = false,
     colorModeEnabled: Boolean = false,
+    topClearance: Dp = 0.dp,
     onDismissFirstPlayer: () -> Unit = {},
 ) {
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
@@ -100,9 +103,9 @@ fun PlayerTile(
             val cmdBadgeFontSize = (minSide.value * 0.10f).coerceIn(15f, 24f).sp
 
             // Budget vertical space for the center column so the life total and pending delta pill
-            // never clip or overlap the bottom commander damage row on small tiles.
+            // never clip or overlap the center hub or bottom commander damage row on small tiles.
             val reservedBottomDp = if (hasCmdDamage) (cmdBadgeFontSize.value + 28f) else 0f
-            val availableCenterHeight = (maxHeight.value - reservedBottomDp).coerceAtLeast(96f)
+            val availableCenterHeight = (maxHeight.value - topClearance.value - reservedBottomDp).coerceAtLeast(96f)
             val centerMinSide = minOf(maxWidth.value, availableCenterHeight)
             val isTightCenter = availableCenterHeight < 165f
             val isNarrowTile = maxWidth < 250.dp
@@ -112,8 +115,10 @@ fun PlayerTile(
             val lifeScaleFactor = if (isTightCenter) 0.50f else 0.56f
             val lifeFontSize = (centerMinSide * lifeScaleFactor * digitScale).coerceIn(36f, 132f).sp
             val deltaFontSize = (centerMinSide * 0.14f).coerceIn(13f, 26f).sp
+            val statusLabelFontSize = (centerMinSide * 0.068f).coerceIn(10f, 15f).sp
             val symbolFontSize = (minSide.value * 0.22f).coerceIn(26f, 48f).sp
             val nameFontSize = (centerMinSide * 0.082f).coerceIn(11f, 17f).sp
+            val headerIconSize = (nameFontSize.value * 0.92f).coerceIn(10f, 15f).dp
             val headerTopPad = if (isTightCenter) 4.dp else 14.dp
             val headerBottomPad = if (isTightCenter) 4.dp else 8.dp
             val plateTopPad = if (isTightCenter) 2.dp else 0.dp
@@ -173,10 +178,12 @@ fun PlayerTile(
                 )
             }
 
-            // Non-overlapping vertical stack: center life/status region sits strictly above
-            // the bottom commander damage row so pending deltas never overlap badges.
+            // Non-overlapping vertical stack: center life/status region sits strictly below any
+            // edge-adjacent center hub and strictly above the bottom commander damage row.
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = topClearance),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // Center region: framed life/status plate (when lethal) + aligned - / + indicators
@@ -218,16 +225,11 @@ fun PlayerTile(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        val headerBg = when {
-                            isFirstPlayer -> EInkPalette.Paper
-                            style.invertedHeader -> EInkPalette.Ink
-                            else -> EInkPalette.Paper
-                        }
-                        val headerFg = when {
-                            isFirstPlayer -> EInkPalette.Ink
-                            style.invertedHeader -> EInkPalette.Paper
-                            else -> EInkPalette.Ink
-                        }
+                        // Uniform paper nameplate across all seats reserves solid black inversion
+                        // strictly for active states (First Player, Lethal, deltas). Trailing swords
+                        // cue that tapping the nameplate opens Commander Damage mode.
+                        val headerBg = EInkPalette.Paper
+                        val headerFg = EInkPalette.Ink
 
                         // Generous vertical touch target around the header badge without widening
                         // horizontally into the left (-) / right (+) life tap zones.
@@ -242,12 +244,12 @@ fun PlayerTile(
                                 .padding(top = headerTopPad, bottom = headerBottomPad),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
                                     .background(headerBg, shape = RoundedCornerShape(3.dp))
                                     .border(2.dp, tileFg, shape = RoundedCornerShape(3.dp))
-                                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                                contentAlignment = Alignment.Center,
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     text = player.name.uppercase(),
@@ -259,6 +261,11 @@ fun PlayerTile(
                                         color = headerFg,
                                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                                     ),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                CommanderDamageMark(
+                                    color = headerFg,
+                                    modifier = Modifier.size(headerIconSize),
                                 )
                             }
                         }
@@ -318,10 +325,11 @@ fun PlayerTile(
                                 ) {
                                     Text(
                                         text = "GOES FIRST",
+                                        maxLines = 1,
                                         style = TextStyle(
                                             fontFamily = InkstoneFonts.Heading,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp,
+                                            fontSize = statusLabelFontSize,
                                             letterSpacing = 1.2.sp,
                                             color = pillFg,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -344,10 +352,11 @@ fun PlayerTile(
                                 ) {
                                     Text(
                                         text = lethalLabel,
+                                        maxLines = 1,
                                         style = TextStyle(
                                             fontFamily = InkstoneFonts.Heading,
                                             fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 11.sp,
+                                            fontSize = statusLabelFontSize,
                                             letterSpacing = 1.sp,
                                             color = pillFg,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),

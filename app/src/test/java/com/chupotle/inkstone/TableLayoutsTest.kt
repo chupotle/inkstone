@@ -66,4 +66,34 @@ class TableLayoutsTest {
             }
         }
     }
+
+    @Test
+    fun hubOverlapsSeatTopCenterIdentifiesEdgeAdjacentSeatsOnly() {
+        fun overlappingSeats(layoutId: String): Set<Int> {
+            val layout = TableLayouts.findById(layoutId)!!
+            return layout.seats
+                .filter { layout.hubOverlapsSeatTopCenter(it) }
+                .map { it.seatIndex }
+                .toSet()
+        }
+
+        // 2P Facing & Side-by-Side: hub sits at both seats' rotated top-center
+        assertEquals(setOf(0, 1), overlappingSeats("2p_facing"))
+        assertEquals(setOf(0, 1), overlappingSeats("2p_side"))
+
+        // 3P layouts: hub sits at seat 2's top-center, and at corners of seats 0 & 1
+        assertEquals(setOf(2), overlappingSeats("3p_sides_bottom"))
+        assertEquals(setOf(2), overlappingSeats("3p_top_bottom"))
+
+        // 4P corner-intersection layouts: hub is in seat corners, never top-center
+        assertEquals(emptySet<Int>(), overlappingSeats("4p_sides"))
+        assertEquals(emptySet<Int>(), overlappingSeats("4p_facing"))
+
+        // 4P Around: hub sits at the top-center of side seats 1 & 2
+        assertEquals(setOf(1, 2), overlappingSeats("4p_around"))
+
+        // 6P layouts: hub sits at middle seats' top-center
+        assertEquals(setOf(2, 3), overlappingSeats("6p_sides"))
+        assertEquals(setOf(1, 4), overlappingSeats("6p_facing"))
+    }
 }

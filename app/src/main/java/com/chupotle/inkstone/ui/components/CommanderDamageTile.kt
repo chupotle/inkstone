@@ -29,8 +29,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chupotle.inkstone.model.CommanderSource
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.ui.theme.EInkPalette
@@ -48,6 +50,7 @@ fun CommanderDamageTargetTile(
     onToggleLinkToLife: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    topClearance: Dp = 0.dp,
 ) {
     val linkInteraction = remember { MutableInteractionSource() }
     val doneInteraction = remember { MutableInteractionSource() }
@@ -62,10 +65,15 @@ fun CommanderDamageTargetTile(
             modifier = Modifier
                 .fillMaxSize()
                 .rotateLayout(rotation)
-                .padding(14.dp),
+                .padding(
+                    top = maxOf(14.dp, topClearance),
+                    start = 14.dp,
+                    end = 14.dp,
+                    bottom = 14.dp,
+                ),
         ) {
             val minSide = minOf(maxWidth, maxHeight)
-            val lifeFontSize = (minSide.value * 0.28f).coerceIn(28f, 64f).sp
+            val lifeFontSize = (minSide.value * 0.26f).coerceIn(26f, 60f).sp
             val titleFontSize = (minSide.value * 0.085f).coerceIn(12f, 16f).sp
 
             Column(
@@ -99,7 +107,35 @@ fun CommanderDamageTargetTile(
                     ),
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                if (target.isLethal) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val lethalLabel = when {
+                        target.isLethalLife && target.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
+                        target.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
+                        else -> "LETHAL · 0 LIFE"
+                    }
+                    Box(
+                        modifier = Modifier
+                            .background(EInkPalette.Paper, shape = RoundedCornerShape(3.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = lethalLabel,
+                            maxLines = 1,
+                            style = TextStyle(
+                                fontFamily = InkstoneFonts.Heading,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.sp,
+                                color = EInkPalette.Ink,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -176,6 +212,8 @@ fun CommanderDamageAttackerTile(
     onTogglePartner: () -> Unit,
     modifier: Modifier = Modifier,
     colorModeEnabled: Boolean = false,
+    pendingCommanderDeltas: Map<CommanderSource, Int> = emptyMap(),
+    topClearance: Dp = 0.dp,
 ) {
     val style = remember(attacker.id) { PlayerStyles.forSeat(attacker.id) }
     val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
@@ -192,7 +230,8 @@ fun CommanderDamageAttackerTile(
                 .fillMaxSize()
                 .rotateLayout(rotation),
         ) {
-            val minSide = minOf(maxWidth, maxHeight)
+            val availableHeight = (maxHeight.value - topClearance.value).coerceAtLeast(96f)
+            val minSide = minOf(maxWidth.value, availableHeight).dp
             val nameFontSize = (minSide.value * 0.078f).coerceIn(12f, 16f).sp
 
             // Double inner frame clearly distinguishes Commander Damage mode from normal life totals
@@ -204,8 +243,10 @@ fun CommanderDamageAttackerTile(
             ) {
                 if (!attacker.hasPartnerCommander) {
                     val dmg = target.commanderDamageFrom(attacker.id, isPartner = false)
+                    val pendingDelta = pendingCommanderDeltas[CommanderSource(attacker.id, isPartner = false)] ?: 0
                     val isLethal = dmg >= PlayerState.LETHAL_COMMANDER_DAMAGE
-                    val dmgFontSize = (minSide.value * 0.48f).coerceIn(42f, 112f).sp
+                    val dmgFontSize = (minSide.value * 0.44f).coerceIn(38f, 108f).sp
+                    val deltaFontSize = (minSide.value * 0.13f).coerceIn(12f, 22f).sp
                     val symFontSize = (minSide.value * 0.20f).coerceIn(24f, 44f).sp
 
                     DamageTapHalves(
@@ -215,7 +256,9 @@ fun CommanderDamageAttackerTile(
                     )
 
                     Column(
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(top = topClearance, bottom = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
@@ -245,42 +288,86 @@ fun CommanderDamageAttackerTile(
                             ),
                         )
 
-                        if (isLethal) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Box(
-                                modifier = Modifier
-                                    .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Text(
-                                    text = "LETHAL (21+)",
-                                    style = TextStyle(
-                                        fontFamily = InkstoneFonts.Heading,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.sp,
-                                        letterSpacing = 1.sp,
-                                        color = EInkPalette.Paper,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        // Steady-height status slot: pending delta takes priority over LETHAL (21+)
+                        when {
+                            pendingDelta != 0 -> {
+                                val deltaText = if (pendingDelta > 0) "+$pendingDelta" else "$pendingDelta"
+                                Box(
+                                    modifier = Modifier
+                                        .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = deltaText,
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Display,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = deltaFontSize,
+                                            fontFeatureSettings = "tnum",
+                                            color = EInkPalette.Paper,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
+
+                            isLethal -> {
+                                Box(
+                                    modifier = Modifier
+                                        .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "LETHAL (21+)",
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Heading,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.sp,
+                                            letterSpacing = 1.sp,
+                                            color = EInkPalette.Paper,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
+                            }
+
+                            else -> {
+                                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                    Text(
+                                        text = " ",
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Display,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = deltaFontSize,
+                                            color = EInkPalette.Ink,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }
                 } else {
-                    // Partner mode: two stacked rows (CMD 1 and CMD 2)
+                    // Partner mode: two stacked rows aligned with main-board P# / P#B badges
+                    val seatNum = attacker.id + 1
                     val dmg1 = target.commanderDamageFrom(attacker.id, isPartner = false)
                     val dmg2 = target.commanderDamageFrom(attacker.id, isPartner = true)
-                    val rowFontSize = (minSide.value * 0.25f).coerceIn(26f, 54f).sp
+                    val delta1 = pendingCommanderDeltas[CommanderSource(attacker.id, isPartner = false)] ?: 0
+                    val delta2 = pendingCommanderDeltas[CommanderSource(attacker.id, isPartner = true)] ?: 0
+                    val rowFontSize = (minSide.value * 0.24f).coerceIn(24f, 52f).sp
                     val rowSymSize = (minSide.value * 0.14f).coerceIn(20f, 32f).sp
 
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = 26.dp),
+                            .padding(top = topClearance, bottom = 26.dp),
                     ) {
                         PartnerDamageRow(
-                            label = "${attacker.name.uppercase()} · CMD 1",
+                            label = "P$seatNum · PRIMARY",
                             damage = dmg1,
+                            pendingDelta = delta1,
                             numberFontSize = rowFontSize,
                             symbolFontSize = rowSymSize,
                             onAdjust = { delta -> onAdjustDamage(false, delta) },
@@ -290,8 +377,9 @@ fun CommanderDamageAttackerTile(
                         )
                         HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
                         PartnerDamageRow(
-                            label = "${attacker.name.uppercase()} · CMD 2",
+                            label = "P${seatNum}B · PARTNER",
                             damage = dmg2,
+                            pendingDelta = delta2,
                             numberFontSize = rowFontSize,
                             symbolFontSize = rowSymSize,
                             onAdjust = { delta -> onAdjustDamage(true, delta) },
@@ -403,6 +491,7 @@ private fun DamageTapHalves(
 private fun PartnerDamageRow(
     label: String,
     damage: Int,
+    pendingDelta: Int,
     numberFontSize: androidx.compose.ui.unit.TextUnit,
     symbolFontSize: androidx.compose.ui.unit.TextUnit,
     onAdjust: (Int) -> Unit,
@@ -428,17 +517,60 @@ private fun PartnerDamageRow(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
-            Text(
-                text = if (isLethal) "$damage!" else damage.toString(),
-                style = TextStyle(
-                    fontFamily = InkstoneFonts.Display,
-                    fontWeight = FontWeight.Black,
-                    fontSize = numberFontSize,
-                    fontFeatureSettings = "tnum",
-                    color = EInkPalette.Ink,
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                ),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = if (isLethal) "$damage!" else damage.toString(),
+                    style = TextStyle(
+                        fontFamily = InkstoneFonts.Display,
+                        fontWeight = FontWeight.Black,
+                        fontSize = numberFontSize,
+                        fontFeatureSettings = "tnum",
+                        color = EInkPalette.Ink,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
+                if (pendingDelta != 0) {
+                    val deltaText = if (pendingDelta > 0) "+$pendingDelta" else "$pendingDelta"
+                    Box(
+                        modifier = Modifier
+                            .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = deltaText,
+                            style = TextStyle(
+                                fontFamily = InkstoneFonts.Display,
+                                fontWeight = FontWeight.Black,
+                                fontSize = 12.sp,
+                                fontFeatureSettings = "tnum",
+                                color = EInkPalette.Paper,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                } else if (isLethal) {
+                    Box(
+                        modifier = Modifier
+                            .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
+                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = "21+",
+                            style = TextStyle(
+                                fontFamily = InkstoneFonts.Heading,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.6.sp,
+                                color = EInkPalette.Paper,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
 }

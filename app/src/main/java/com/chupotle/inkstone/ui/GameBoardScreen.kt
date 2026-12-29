@@ -1,5 +1,6 @@
 package com.chupotle.inkstone.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,17 @@ fun GameBoardScreen(
     var refreshRequestId by remember { mutableIntStateOf(0) }
     var refreshOverlayColor by remember { mutableStateOf<Color?>(null) }
 
+    val triggerEInkRefresh: () -> Unit = {
+        refreshOverlayColor = EInkPalette.Ink
+        viewModel.setMenuOpen(false)
+        refreshRequestId++
+    }
+
+    // Back gesture / button exits Commander Damage mode instead of leaving the app.
+    BackHandler(enabled = cmdTarget != null && !state.isMenuOpen) {
+        viewModel.closeCommanderDamage()
+    }
+
     // Device-agnostic full-panel e-ink flush: cover the screen in solid black immediately
     // on the same frame the menu closes (avoiding an intermediate board redraw that causes
     // EPD controllers to coalesce/skip the black frame), then drive White before revealing the board.
@@ -65,6 +77,7 @@ fun GameBoardScreen(
 
             layout.seats.forEach { seat ->
                 val player = state.players.getOrNull(seat.seatIndex) ?: return@forEach
+                val topClearance = if (layout.hubOverlapsSeatTopCenter(seat)) (hubSize / 2) + 4.dp else 0.dp
                 val tileModifier = Modifier
                     .offset(
                         x = boardWidth * seat.leftFraction,
@@ -82,6 +95,7 @@ fun GameBoardScreen(
                             rotation = seat.rotation,
                             isFirstPlayer = state.firstPlayerId == player.id,
                             colorModeEnabled = state.colorModeEnabled,
+                            topClearance = topClearance,
                             onAdjustLife = { delta -> viewModel.adjustLife(player.id, delta) },
                             onOpenCommanderDamage = { viewModel.openCommanderDamage(player.id) },
                             onDismissFirstPlayer = viewModel::clearFirstPlayer,
@@ -94,6 +108,7 @@ fun GameBoardScreen(
                             target = cmdTarget,
                             rotation = seat.rotation,
                             linkToLife = state.linkCommanderDamageToLife,
+                            topClearance = topClearance,
                             onToggleLinkToLife = viewModel::toggleLinkCommanderDamageToLife,
                             onDone = viewModel::closeCommanderDamage,
                             modifier = tileModifier,
@@ -106,6 +121,8 @@ fun GameBoardScreen(
                             target = cmdTarget,
                             rotation = seat.rotation,
                             colorModeEnabled = state.colorModeEnabled,
+                            pendingCommanderDeltas = state.pendingCommanderDeltas,
+                            topClearance = topClearance,
                             onAdjustDamage = { isPartner, delta ->
                                 viewModel.adjustCommanderDamage(
                                     targetPlayerId = cmdTarget.id,
@@ -131,6 +148,7 @@ fun GameBoardScreen(
                         viewModel.setMenuOpen(true)
                     }
                 },
+                onLongClick = if (cmdTarget == null) triggerEInkRefresh else null,
                 modifier = Modifier.offset(
                     x = (boardWidth * layout.hubCenterX) - (hubSize / 2),
                     y = (boardHeight * layout.hubCenterY) - (hubSize / 2),
@@ -143,17 +161,14 @@ fun GameBoardScreen(
                 config = state.config,
                 colorModeEnabled = state.colorModeEnabled,
                 keepScreenAwake = state.keepScreenAwake,
+                hasActiveGameProgress = state.hasActiveGameProgress,
                 onSelectPlayerCount = viewModel::setPlayerCount,
                 onSelectLayout = viewModel::setLayout,
                 onSelectStartingLife = viewModel::setStartingLife,
                 onSetColorModeEnabled = viewModel::setColorModeEnabled,
                 onSetKeepScreenAwake = viewModel::setKeepScreenAwake,
                 onPickFirstPlayer = viewModel::pickFirstPlayer,
-                onRefreshScreen = {
-                    refreshOverlayColor = EInkPalette.Ink
-                    viewModel.setMenuOpen(false)
-                    refreshRequestId++
-                },
+                onRefreshScreen = triggerEInkRefresh,
                 onResetGame = viewModel::resetGame,
                 onDismiss = { viewModel.setMenuOpen(false) },
             )
