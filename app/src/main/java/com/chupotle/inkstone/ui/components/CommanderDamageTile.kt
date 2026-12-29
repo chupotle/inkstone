@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -51,7 +49,6 @@ fun CommanderDamageTargetTile(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val style = remember(target.id) { PlayerStyles.forSeat(target.id) }
     val linkInteraction = remember { MutableInteractionSource() }
     val doneInteraction = remember { MutableInteractionSource() }
 
@@ -76,25 +73,17 @@ fun CommanderDamageTargetTile(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SeatEmblemMark(
-                        emblem = style.emblem,
+                Text(
+                    text = "CMD DMG → ${target.name.uppercase()}",
+                    style = TextStyle(
+                        fontFamily = InkstoneFonts.Heading,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = titleFontSize,
+                        letterSpacing = 1.2.sp,
                         color = EInkPalette.Paper,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "CMD DMG → ${target.name.uppercase()}",
-                        style = TextStyle(
-                            fontFamily = InkstoneFonts.Heading,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = titleFontSize,
-                            letterSpacing = 1.2.sp,
-                            color = EInkPalette.Paper,
-                            platformStyle = PlatformTextStyle(includeFontPadding = false),
-                        ),
-                    )
-                }
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
+                )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -229,25 +218,17 @@ fun CommanderDamageAttackerTile(
                         modifier = Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            SeatEmblemMark(
-                                emblem = style.emblem,
+                        Text(
+                            text = "FROM ${attacker.name.uppercase()}",
+                            style = TextStyle(
+                                fontFamily = InkstoneFonts.Heading,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = nameFontSize,
+                                letterSpacing = 1.sp,
                                 color = EInkPalette.Ink,
-                                modifier = Modifier.size(12.dp),
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "FROM ${attacker.name.uppercase()}",
-                                style = TextStyle(
-                                    fontFamily = InkstoneFonts.Heading,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = nameFontSize,
-                                    letterSpacing = 1.sp,
-                                    color = EInkPalette.Ink,
-                                    platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                ),
-                            )
-                        }
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                            ),
+                        )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
