@@ -43,16 +43,6 @@ android {
         }
     }
 
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-        }
-        create("playStore") {
-            dimension = "distribution"
-        }
-    }
-
     buildTypes {
         debug {
             signingConfig = signingConfigs.getByName("debug")

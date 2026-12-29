@@ -80,7 +80,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew testGithubReleaseUnitTest testPlayStoreReleaseUnitTest assembleGithubRelease \
+          ./gradlew testReleaseUnitTest assembleRelease \
             -PversionCode="${{ steps.version.outputs.version_code }}" \
             -PversionName="${{ steps.version.outputs.version_name }}"
 
@@ -88,7 +88,7 @@ jobs:
         env:
           APK_NAME: ${{ steps.version.outputs.apk_name }}
         run: |
-          cp app/build/outputs/apk/github/release/app-github-release.apk "${APK_NAME}"
+          cp app/build/outputs/apk/release/app-release.apk "${APK_NAME}"
 
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
