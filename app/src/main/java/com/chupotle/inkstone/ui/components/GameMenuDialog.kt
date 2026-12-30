@@ -31,9 +31,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.chupotle.inkstone.BuildConfig
 import com.chupotle.inkstone.model.GameConfig
 import com.chupotle.inkstone.model.SeatRotation
 import com.chupotle.inkstone.model.StartingLifePreset
@@ -41,6 +43,8 @@ import com.chupotle.inkstone.model.TableLayout
 import com.chupotle.inkstone.model.TableLayouts
 import com.chupotle.inkstone.ui.theme.EInkPalette
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
+
+private const val GITHUB_RELEASES_URL = "https://github.com/chupotle/inkstone/releases/latest"
 
 private sealed interface PendingResetAction {
     data object ResetGame : PendingResetAction
@@ -67,6 +71,7 @@ fun GameMenuDialog(
     var pendingReset by remember { mutableStateOf<PendingResetAction?>(null) }
     val backdropInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
+    val uriHandler = LocalUriHandler.current
 
     BackHandler(onBack = onDismiss)
 
@@ -331,6 +336,33 @@ fun GameMenuDialog(
                         )
                     }
                 }
+            }
+
+            HorizontalDivider(thickness = 2.dp, color = EInkPalette.Ink)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "VERSION ${BuildConfig.VERSION_NAME}",
+                    fontFamily = InkstoneFonts.Heading,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp,
+                    color = EInkPalette.Ink,
+                )
+                EInkButton(
+                    label = "GITHUB UPDATES",
+                    selected = false,
+                    onClick = {
+                        pendingReset = null
+                        runCatching {
+                            uriHandler.openUri(GITHUB_RELEASES_URL)
+                        }
+                    },
+                )
             }
         }
     }
