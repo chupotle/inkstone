@@ -1,7 +1,7 @@
 package com.chupotle.inkstone.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,8 +20,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,13 +43,14 @@ import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.CommanderSource
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
-import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.InkstoneDimens
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import com.chupotle.inkstone.ui.theme.PlayerStyles
 
 /**
- * Inverted black control tile for the player currently receiving commander damage.
+ * Inverted Material 3 control card for the player currently receiving commander damage.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CommanderDamageTargetTile(
     target: PlayerState,
@@ -52,28 +61,32 @@ fun CommanderDamageTargetTile(
     modifier: Modifier = Modifier,
     topClearance: Dp = 0.dp,
 ) {
-    val linkInteraction = remember { MutableInteractionSource() }
-    val doneInteraction = remember { MutableInteractionSource() }
+    val colorScheme = MaterialTheme.colorScheme
+    val cardBg = colorScheme.inverseSurface
+    val cardFg = colorScheme.inverseOnSurface
 
-    Box(
-        modifier = modifier
-            .background(EInkPalette.Ink)
-            .border(width = 2.dp, color = EInkPalette.Ink),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = cardBg,
+        contentColor = cardFg,
+        border = BorderStroke(InkstoneDimens.CardBorderWidth, colorScheme.outline),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .rotateLayout(rotation)
                 .padding(
-                    top = maxOf(14.dp, topClearance),
+                    top = maxOf(12.dp, topClearance),
                     start = 14.dp,
                     end = 14.dp,
-                    bottom = 14.dp,
+                    bottom = 12.dp,
                 ),
         ) {
             val minSide = minOf(maxWidth, maxHeight)
-            val lifeFontSize = (minSide.value * 0.26f).coerceIn(26f, 60f).sp
+            val lifeFontSize = (minSide.value * 0.25f).coerceIn(24f, 56f).sp
             val titleFontSize = (minSide.value * 0.085f).coerceIn(12f, 16f).sp
 
             Column(
@@ -82,13 +95,14 @@ fun CommanderDamageTargetTile(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = "CMD DMG → ${target.name.uppercase()}",
+                    text = "Cmd dmg → ${target.name}",
+                    maxLines = 1,
                     style = TextStyle(
-                        fontFamily = InkstoneFonts.Heading,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = InkstoneFonts.Ui,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = titleFontSize,
-                        letterSpacing = 1.2.sp,
-                        color = EInkPalette.Paper,
+                        letterSpacing = 0.2.sp,
+                        color = cardFg,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
@@ -96,13 +110,13 @@ fun CommanderDamageTargetTile(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "LIFE ${target.lifeTotal}",
+                    text = "Life ${target.lifeTotal}",
                     style = TextStyle(
-                        fontFamily = InkstoneFonts.Display,
+                        fontFamily = InkstoneFonts.Numerals,
                         fontWeight = FontWeight.Black,
                         fontSize = lifeFontSize,
                         fontFeatureSettings = "tnum",
-                        color = EInkPalette.Paper,
+                        color = cardFg,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
@@ -110,25 +124,26 @@ fun CommanderDamageTargetTile(
                 if (target.isLethal) {
                     Spacer(modifier = Modifier.height(6.dp))
                     val lethalLabel = when {
-                        target.isLethalLife && target.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
-                        target.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
-                        else -> "LETHAL · 0 LIFE"
+                        target.isLethalLife && target.hasLethalCommanderDamage -> "Lethal · Life & Cmd"
+                        target.hasLethalCommanderDamage -> "Lethal · 21+ Cmd"
+                        else -> "Lethal · 0 Life"
                     }
-                    Box(
-                        modifier = Modifier
-                            .background(EInkPalette.Paper, shape = RoundedCornerShape(3.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        shape = CircleShape,
+                        color = cardFg,
+                        contentColor = cardBg,
+                        shadowElevation = 0.dp,
                     ) {
                         Text(
                             text = lethalLabel,
                             maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
-                                letterSpacing = 1.sp,
-                                color = EInkPalette.Ink,
+                                letterSpacing = 0.2.sp,
+                                color = cardBg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
@@ -137,57 +152,56 @@ fun CommanderDamageTargetTile(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    // Link-to-life toggle
-                    Box(
-                        modifier = Modifier
-                            .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                            .border(2.dp, EInkPalette.Paper, shape = RoundedCornerShape(3.dp))
-                            .clickable(
-                                interactionSource = linkInteraction,
-                                indication = null,
-                                onClick = onToggleLinkToLife,
-                            )
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
+                    OutlinedButton(
+                        onClick = onToggleLinkToLife,
+                        shape = CircleShape,
+                        border = BorderStroke(1.5.dp, cardFg),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = cardBg,
+                            contentColor = cardFg,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = if (linkToLife) "LINK LIFE: ON" else "LINK LIFE: OFF",
+                            text = if (linkToLife) "Link life: On" else "Link life: Off",
+                            maxLines = 1,
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 11.sp,
-                                letterSpacing = 0.8.sp,
-                                color = EInkPalette.Paper,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = cardFg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
                     }
 
-                    // Primary Done button
-                    Box(
-                        modifier = Modifier
-                            .background(EInkPalette.Paper, shape = RoundedCornerShape(3.dp))
-                            .border(2.dp, EInkPalette.Paper, shape = RoundedCornerShape(3.dp))
-                            .clickable(
-                                interactionSource = doneInteraction,
-                                indication = null,
-                                onClick = onDone,
-                            )
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
+                    Button(
+                        onClick = onDone,
+                        shape = CircleShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = cardFg,
+                            contentColor = cardBg,
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 0.dp,
+                            pressedElevation = 0.dp,
+                            focusedElevation = 0.dp,
+                            hoveredElevation = 0.dp,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = "DONE",
+                            text = "Done",
+                            maxLines = 1,
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
-                                letterSpacing = 1.2.sp,
-                                color = EInkPalette.Ink,
+                                color = cardBg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
@@ -199,7 +213,7 @@ fun CommanderDamageTargetTile(
 }
 
 /**
- * Opponent tile shown during Table-Wide Commander Damage mode.
+ * Opponent card shown during Table-Wide Commander Damage mode.
  * Displays commander damage dealt by [attacker] to [target] with large left (-) / right (+) tap zones.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -215,15 +229,20 @@ fun CommanderDamageAttackerTile(
     pendingCommanderDeltas: Map<CommanderSource, Int> = emptyMap(),
     topClearance: Dp = 0.dp,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val style = remember(attacker.id) { PlayerStyles.forSeat(attacker.id) }
-    val tileBg = if (colorModeEnabled) style.tintBackground else EInkPalette.Paper
+    val tileBg = if (colorModeEnabled) style.tintBackground else colorScheme.surface
+    val tileFg = colorScheme.onSurface
     val partnerInteraction = remember(attacker.id) { MutableInteractionSource() }
 
-    Box(
-        modifier = modifier
-            .background(tileBg)
-            .border(width = 2.dp, color = EInkPalette.Ink),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = tileBg,
+        contentColor = tileFg,
+        border = BorderStroke(InkstoneDimens.CardBorderWidth, colorScheme.outline),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -232,14 +251,19 @@ fun CommanderDamageAttackerTile(
         ) {
             val availableHeight = (maxHeight.value - topClearance.value).coerceAtLeast(96f)
             val minSide = minOf(maxWidth.value, availableHeight).dp
-            val nameFontSize = (minSide.value * 0.078f).coerceIn(12f, 16f).sp
+            val nameFontSize = (minSide.value * 0.082f).coerceIn(12f, 16f).sp
 
-            // Double inner frame clearly distinguishes Commander Damage mode from normal life totals
+            // Concentric rounded inner frame (16dp - 4dp = 12dp) distinguishes Commander Damage mode
+            // from normal life totals while preserving Material 3 corner geometry.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(5.dp)
-                    .border(width = 1.5.dp, color = EInkPalette.Ink),
+                    .padding(4.dp)
+                    .border(
+                        width = InkstoneDimens.CardBorderWidth,
+                        color = colorScheme.outline,
+                        shape = MaterialTheme.shapes.small,
+                    ),
             ) {
                 if (!attacker.hasPartnerCommander) {
                     val dmg = target.commanderDamageFrom(attacker.id, isPartner = false)
@@ -247,7 +271,7 @@ fun CommanderDamageAttackerTile(
                     val isLethal = dmg >= PlayerState.LETHAL_COMMANDER_DAMAGE
                     val dmgFontSize = (minSide.value * 0.44f).coerceIn(38f, 108f).sp
                     val deltaFontSize = (minSide.value * 0.13f).coerceIn(12f, 22f).sp
-                    val symFontSize = (minSide.value * 0.20f).coerceIn(24f, 44f).sp
+                    val symFontSize = (minSide.value * 0.19f).coerceIn(22f, 40f).sp
 
                     DamageTapHalves(
                         attackerName = attacker.name,
@@ -258,17 +282,17 @@ fun CommanderDamageAttackerTile(
                     Column(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(top = topClearance, bottom = 22.dp),
+                            .padding(top = topClearance, bottom = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = "FROM ${attacker.name.uppercase()}",
+                            text = "From ${attacker.name}",
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = nameFontSize,
-                                letterSpacing = 1.sp,
-                                color = EInkPalette.Ink,
+                                letterSpacing = 0.2.sp,
+                                color = colorScheme.onSurfaceVariant,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
@@ -278,35 +302,37 @@ fun CommanderDamageAttackerTile(
                         Text(
                             text = dmg.toString(),
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Display,
+                                fontFamily = InkstoneFonts.Numerals,
                                 fontWeight = FontWeight.Black,
                                 fontSize = dmgFontSize,
                                 lineHeight = dmgFontSize * 0.92f,
                                 fontFeatureSettings = "tnum",
-                                color = EInkPalette.Ink,
+                                color = tileFg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        // Steady-height status slot: pending delta takes priority over LETHAL (21+)
+                        // Steady-height pill status slot: pending delta takes priority over Lethal (21+)
                         when {
                             pendingDelta != 0 -> {
                                 val deltaText = if (pendingDelta > 0) "+$pendingDelta" else "$pendingDelta"
-                                Box(
-                                    modifier = Modifier
-                                        .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colorScheme.inverseSurface,
+                                    contentColor = colorScheme.inverseOnSurface,
+                                    shadowElevation = 0.dp,
                                 ) {
                                     Text(
                                         text = deltaText,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Display,
+                                            fontFamily = InkstoneFonts.Numerals,
                                             fontWeight = FontWeight.Black,
                                             fontSize = deltaFontSize,
                                             fontFeatureSettings = "tnum",
-                                            color = EInkPalette.Paper,
+                                            color = colorScheme.inverseOnSurface,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                     )
@@ -314,19 +340,21 @@ fun CommanderDamageAttackerTile(
                             }
 
                             isLethal -> {
-                                Box(
-                                    modifier = Modifier
-                                        .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colorScheme.inverseSurface,
+                                    contentColor = colorScheme.inverseOnSurface,
+                                    shadowElevation = 0.dp,
                                 ) {
                                     Text(
-                                        text = "LETHAL (21+)",
+                                        text = "Lethal (21+)",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Heading,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = InkstoneFonts.Ui,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = 11.sp,
-                                            letterSpacing = 1.sp,
-                                            color = EInkPalette.Paper,
+                                            letterSpacing = 0.2.sp,
+                                            color = colorScheme.inverseOnSurface,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                     )
@@ -334,14 +362,14 @@ fun CommanderDamageAttackerTile(
                             }
 
                             else -> {
-                                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp)) {
                                     Text(
                                         text = " ",
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Display,
+                                            fontFamily = InkstoneFonts.Numerals,
                                             fontWeight = FontWeight.Black,
                                             fontSize = deltaFontSize,
-                                            color = EInkPalette.Ink,
+                                            color = tileFg,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
                                     )
@@ -357,15 +385,15 @@ fun CommanderDamageAttackerTile(
                     val delta1 = pendingCommanderDeltas[CommanderSource(attacker.id, isPartner = false)] ?: 0
                     val delta2 = pendingCommanderDeltas[CommanderSource(attacker.id, isPartner = true)] ?: 0
                     val rowFontSize = (minSide.value * 0.24f).coerceIn(24f, 52f).sp
-                    val rowSymSize = (minSide.value * 0.14f).coerceIn(20f, 32f).sp
+                    val rowSymSize = (minSide.value * 0.14f).coerceIn(18f, 30f).sp
 
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(top = topClearance, bottom = 26.dp),
+                            .padding(top = topClearance, bottom = 28.dp),
                     ) {
                         PartnerDamageRow(
-                            label = "P$seatNum · PRIMARY",
+                            label = "P$seatNum · Primary",
                             damage = dmg1,
                             pendingDelta = delta1,
                             numberFontSize = rowFontSize,
@@ -375,9 +403,13 @@ fun CommanderDamageAttackerTile(
                                 .weight(1f)
                                 .fillMaxWidth(),
                         )
-                        HorizontalDivider(thickness = 1.5.dp, color = EInkPalette.Ink)
+                        HorizontalDivider(
+                            thickness = InkstoneDimens.DividerThickness,
+                            color = colorScheme.outlineVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                        )
                         PartnerDamageRow(
-                            label = "P${seatNum}B · PARTNER",
+                            label = "P${seatNum}B · Partner",
                             damage = dmg2,
                             pendingDelta = delta2,
                             numberFontSize = rowFontSize,
@@ -390,28 +422,36 @@ fun CommanderDamageAttackerTile(
                     }
                 }
 
-                // Partner toggle pill anchored at bottom of inner frame
-                Box(
+                // Material 3 pill chip for toggling partner commander tracking
+                Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 4.dp)
-                        .background(EInkPalette.Paper, shape = RoundedCornerShape(2.dp))
-                        .border(1.5.dp, EInkPalette.Ink, shape = RoundedCornerShape(2.dp))
+                        .padding(bottom = 5.dp)
                         .clickable(
                             interactionSource = partnerInteraction,
                             indication = null,
                             onClick = onTogglePartner,
-                        )
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ),
+                    shape = CircleShape,
+                    color = if (attacker.hasPartnerCommander) {
+                        colorScheme.secondaryContainer
+                    } else {
+                        colorScheme.surface
+                    },
+                    contentColor = colorScheme.onSurface,
+                    border = BorderStroke(1.25.dp, colorScheme.outline),
+                    shadowElevation = 0.dp,
+                    tonalElevation = 0.dp,
                 ) {
                     Text(
-                        text = if (attacker.hasPartnerCommander) "− PARTNER" else "+ PARTNER",
+                        text = if (attacker.hasPartnerCommander) "− Partner" else "+ Partner",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         style = TextStyle(
-                            fontFamily = InkstoneFonts.Heading,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.8.sp,
-                            color = EInkPalette.Ink,
+                            fontFamily = InkstoneFonts.Ui,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.2.sp,
+                            color = colorScheme.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                     )
@@ -429,6 +469,8 @@ private fun DamageTapHalves(
     onAdjust: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val fg = MaterialTheme.colorScheme.onSurface
+
     Row(modifier = modifier.fillMaxSize()) {
         val minusInteraction = remember { MutableInteractionSource() }
         val plusInteraction = remember { MutableInteractionSource() }
@@ -449,10 +491,10 @@ private fun DamageTapHalves(
             Text(
                 text = "−",
                 style = TextStyle(
-                    fontFamily = InkstoneFonts.Display,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = InkstoneFonts.Ui,
+                    fontWeight = FontWeight.Bold,
                     fontSize = symbolFontSize,
-                    color = EInkPalette.Ink,
+                    color = fg,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
                 modifier = Modifier.padding(start = 14.dp),
@@ -475,10 +517,10 @@ private fun DamageTapHalves(
             Text(
                 text = "+",
                 style = TextStyle(
-                    fontFamily = InkstoneFonts.Display,
-                    fontWeight = FontWeight.Black,
+                    fontFamily = InkstoneFonts.Ui,
+                    fontWeight = FontWeight.Bold,
                     fontSize = symbolFontSize,
-                    color = EInkPalette.Ink,
+                    color = fg,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
                 modifier = Modifier.padding(end = 14.dp),
@@ -497,6 +539,7 @@ private fun PartnerDamageRow(
     onAdjust: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val isLethal = damage >= PlayerState.LETHAL_COMMANDER_DAMAGE
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -509,11 +552,11 @@ private fun PartnerDamageRow(
             Text(
                 text = label,
                 style = TextStyle(
-                    fontFamily = InkstoneFonts.Heading,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
-                    color = EInkPalette.Ink,
+                    fontFamily = InkstoneFonts.Ui,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 11.sp,
+                    letterSpacing = 0.2.sp,
+                    color = colorScheme.onSurfaceVariant,
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                 ),
             )
@@ -524,47 +567,51 @@ private fun PartnerDamageRow(
                 Text(
                     text = if (isLethal) "$damage!" else damage.toString(),
                     style = TextStyle(
-                        fontFamily = InkstoneFonts.Display,
+                        fontFamily = InkstoneFonts.Numerals,
                         fontWeight = FontWeight.Black,
                         fontSize = numberFontSize,
                         fontFeatureSettings = "tnum",
-                        color = EInkPalette.Ink,
+                        color = colorScheme.onSurface,
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
                     ),
                 )
                 if (pendingDelta != 0) {
                     val deltaText = if (pendingDelta > 0) "+$pendingDelta" else "$pendingDelta"
-                    Box(
-                        modifier = Modifier
-                            .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.inverseSurface,
+                        contentColor = colorScheme.inverseOnSurface,
+                        shadowElevation = 0.dp,
                     ) {
                         Text(
                             text = deltaText,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Display,
+                                fontFamily = InkstoneFonts.Numerals,
                                 fontWeight = FontWeight.Black,
                                 fontSize = 12.sp,
                                 fontFeatureSettings = "tnum",
-                                color = EInkPalette.Paper,
+                                color = colorScheme.inverseOnSurface,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )
                     }
                 } else if (isLethal) {
-                    Box(
-                        modifier = Modifier
-                            .background(EInkPalette.Ink, shape = RoundedCornerShape(3.dp))
-                            .padding(horizontal = 5.dp, vertical = 2.dp),
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.inverseSurface,
+                        contentColor = colorScheme.inverseOnSurface,
+                        shadowElevation = 0.dp,
                     ) {
                         Text(
                             text = "21+",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Heading,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
-                                letterSpacing = 0.6.sp,
-                                color = EInkPalette.Paper,
+                                letterSpacing = 0.3.sp,
+                                color = colorScheme.inverseOnSurface,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                             ),
                         )

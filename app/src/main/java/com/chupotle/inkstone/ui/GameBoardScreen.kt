@@ -2,12 +2,13 @@ package com.chupotle.inkstone.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,6 +27,7 @@ import com.chupotle.inkstone.ui.components.CommanderDamageTargetTile
 import com.chupotle.inkstone.ui.components.GameMenuDialog
 import com.chupotle.inkstone.ui.components.PlayerTile
 import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.InkstoneDimens
 import kotlinx.coroutines.delay
 
 @Composable
@@ -35,8 +37,9 @@ fun GameBoardScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val layout = state.activeLayout
-    val hubSize = 60.dp
+    val hubSize = 58.dp
     val cmdTarget = state.commanderDamageTarget
+    val colorScheme = MaterialTheme.colorScheme
 
     var refreshRequestId by remember { mutableIntStateOf(0) }
     var refreshOverlayColor by remember { mutableStateOf<Color?>(null) }
@@ -65,19 +68,22 @@ fun GameBoardScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colorScheme.background),
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(EInkPalette.Paper)
-                .border(width = 2.dp, color = EInkPalette.Ink),
+                .padding(InkstoneDimens.BoardOuterPadding),
         ) {
             val boardWidth = maxWidth
             val boardHeight = maxHeight
 
             layout.seats.forEach { seat ->
                 val player = state.players.getOrNull(seat.seatIndex) ?: return@forEach
-                val topClearance = if (layout.hubOverlapsSeatTopCenter(seat)) (hubSize / 2) + 4.dp else 0.dp
+                val topClearance = if (layout.hubOverlapsSeatTopCenter(seat)) (hubSize / 2) + 2.dp else 0.dp
                 val tileModifier = Modifier
                     .offset(
                         x = boardWidth * seat.leftFraction,
@@ -87,6 +93,7 @@ fun GameBoardScreen(
                         width = boardWidth * seat.widthFraction,
                         height = boardHeight * seat.heightFraction,
                     )
+                    .padding(InkstoneDimens.TileInset)
 
                 when {
                     cmdTarget == null -> {

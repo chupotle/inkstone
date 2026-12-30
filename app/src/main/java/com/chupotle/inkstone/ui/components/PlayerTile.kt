@@ -1,5 +1,6 @@
 package com.chupotle.inkstone.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -23,7 +24,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -49,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chupotle.inkstone.model.PlayerState
 import com.chupotle.inkstone.model.SeatRotation
-import com.chupotle.inkstone.ui.theme.EInkPalette
+import com.chupotle.inkstone.ui.theme.InkstoneDimens
 import com.chupotle.inkstone.ui.theme.InkstoneFonts
 import com.chupotle.inkstone.ui.theme.PlayerStyles
 
@@ -66,15 +69,16 @@ fun PlayerTile(
     topClearance: Dp = 0.dp,
     onDismissFirstPlayer: () -> Unit = {},
 ) {
+    val colorScheme = MaterialTheme.colorScheme
     val style = remember(player.id) { PlayerStyles.forSeat(player.id) }
     val tileBg = when {
-        isFirstPlayer -> EInkPalette.Ink
+        isFirstPlayer -> colorScheme.inverseSurface
         colorModeEnabled -> style.tintBackground
-        else -> EInkPalette.Paper
+        else -> colorScheme.surface
     }
-    val tileFg = if (isFirstPlayer) EInkPalette.Paper else EInkPalette.Ink
+    val tileFg = if (isFirstPlayer) colorScheme.inverseOnSurface else colorScheme.onSurface
     val pillBg = tileFg
-    val pillFg = if (isFirstPlayer) EInkPalette.Ink else EInkPalette.Paper
+    val pillFg = if (isFirstPlayer) colorScheme.inverseSurface else colorScheme.surface
     val headerInteraction = remember(player.id) { MutableInteractionSource() }
     val cmdBadgesInteraction = remember(player.id) { MutableInteractionSource() }
     val firstPlayerInteraction = remember(player.id) { MutableInteractionSource() }
@@ -85,11 +89,14 @@ fun PlayerTile(
             .sortedWith(compareBy({ it.key.attackerId }, { it.key.isPartner }))
     }
 
-    Box(
-        modifier = modifier
-            .background(tileBg)
-            .border(width = 2.dp, color = EInkPalette.Ink),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = tileBg,
+        contentColor = tileFg,
+        border = BorderStroke(InkstoneDimens.CardBorderWidth, colorScheme.outline),
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -115,33 +122,37 @@ fun PlayerTile(
             val lifeScaleFactor = if (isTightCenter) 0.50f else 0.56f
             val lifeFontSize = (centerMinSide * lifeScaleFactor * digitScale).coerceIn(36f, 132f).sp
             val deltaFontSize = (centerMinSide * 0.14f).coerceIn(13f, 26f).sp
-            val statusLabelFontSize = (centerMinSide * 0.068f).coerceIn(10f, 15f).sp
-            val symbolFontSize = (minSide.value * 0.22f).coerceIn(26f, 48f).sp
-            val nameFontSize = (centerMinSide * 0.082f).coerceIn(11f, 17f).sp
-            val headerIconSize = (nameFontSize.value * 0.92f).coerceIn(10f, 15f).dp
-            val headerTopPad = if (isTightCenter) 4.dp else 14.dp
+            val statusLabelFontSize = (centerMinSide * 0.068f).coerceIn(11f, 15f).sp
+            val symbolFontSize = (minSide.value * 0.21f).coerceIn(24f, 44f).sp
+            val nameFontSize = (centerMinSide * 0.082f).coerceIn(12f, 17f).sp
+            val headerIconSize = (nameFontSize.value * 0.90f).coerceIn(11f, 15f).dp
+            val headerTopPad = if (isTightCenter) 4.dp else 12.dp
             val headerBottomPad = if (isTightCenter) 4.dp else 8.dp
             val plateTopPad = if (isTightCenter) 2.dp else 0.dp
-            val plateBottomPad = if (isTightCenter) 6.dp else 14.dp
+            val plateBottomPad = if (isTightCenter) 6.dp else 12.dp
             val plateHorizontalPad = when {
                 isNarrowTile -> 10.dp
                 maxWidth < 300.dp -> 14.dp
                 else -> 20.dp
             }
-            val statusTopSpacer = if (isTightCenter) 3.dp else 6.dp
+            val statusTopSpacer = if (isTightCenter) 4.dp else 6.dp
 
-            // Crisp 1-bit full-tile diagonal hatching when player is at lethal (0 life or 21+ cmd)
+            // Crisp 1-bit full-card diagonal hatching when player is at lethal (0 life or 21+ cmd)
             if (player.isLethal) {
                 LethalHatchPattern(color = tileFg, modifier = Modifier.fillMaxSize())
             }
 
-            // Crisp white inner frame on the inverted First Player tile
+            // Concentric rounded inner frame (16dp outer - 4dp inset = 12dp) on the First Player card
             if (isFirstPlayer) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(5.dp)
-                        .border(width = 2.5.dp, color = tileFg),
+                        .padding(4.dp)
+                        .border(
+                            width = InkstoneDimens.EmphasizedBorderWidth,
+                            color = tileFg,
+                            shape = MaterialTheme.shapes.small,
+                        ),
                 )
             }
 
@@ -186,13 +197,13 @@ fun PlayerTile(
                     .padding(top = topClearance),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Center region: framed life/status plate (when lethal) + aligned - / + indicators
+                // Center region: M3 framed life/status plate (when lethal) + aligned - / + indicators
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
-                    val plateShape = RoundedCornerShape(6.dp)
+                    val plateShape = MaterialTheme.shapes.large
                     val plateModifier = Modifier
                         .align(Alignment.Center)
                         .then(
@@ -208,7 +219,11 @@ fun PlayerTile(
                             if (player.isLethal) {
                                 Modifier
                                     .background(tileBg, shape = plateShape)
-                                    .border(width = 2.dp, color = tileFg, shape = plateShape)
+                                    .border(
+                                        width = InkstoneDimens.CardBorderWidth,
+                                        color = tileFg,
+                                        shape = plateShape,
+                                    )
                             } else {
                                 Modifier
                             },
@@ -225,13 +240,11 @@ fun PlayerTile(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        // Uniform paper nameplate across all seats reserves solid black inversion
-                        // strictly for active states (First Player, Lethal, deltas). Trailing swords
-                        // cue that tapping the nameplate opens Commander Damage mode.
-                        val headerBg = EInkPalette.Paper
-                        val headerFg = EInkPalette.Ink
+                        // M3 pill assist chip for player seat + crossed-swords cue to open Commander Damage.
+                        val chipBg = if (isFirstPlayer) colorScheme.surface else colorScheme.surfaceContainerLow
+                        val chipFg = colorScheme.onSurface
 
-                        // Generous vertical touch target around the header badge without widening
+                        // Generous vertical touch target around the pill chip without widening
                         // horizontally into the left (-) / right (+) life tap zones.
                         Box(
                             modifier = Modifier
@@ -244,36 +257,42 @@ fun PlayerTile(
                                 .padding(top = headerTopPad, bottom = headerBottomPad),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .background(headerBg, shape = RoundedCornerShape(3.dp))
-                                    .border(2.dp, tileFg, shape = RoundedCornerShape(3.dp))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Surface(
+                                shape = CircleShape,
+                                color = chipBg,
+                                contentColor = chipFg,
+                                border = BorderStroke(1.25.dp, tileFg),
+                                shadowElevation = 0.dp,
+                                tonalElevation = 0.dp,
                             ) {
-                                Text(
-                                    text = player.name.uppercase(),
-                                    style = TextStyle(
-                                        fontFamily = InkstoneFonts.Heading,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = nameFontSize,
-                                        letterSpacing = 1.4.sp,
-                                        color = headerFg,
-                                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                    ),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                CommanderDamageMark(
-                                    color = headerFg,
-                                    modifier = Modifier.size(headerIconSize),
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = player.name,
+                                        style = TextStyle(
+                                            fontFamily = InkstoneFonts.Ui,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = nameFontSize,
+                                            letterSpacing = 0.2.sp,
+                                            color = chipFg,
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                        ),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    CommanderDamageMark(
+                                        color = chipFg,
+                                        modifier = Modifier.size(headerIconSize),
+                                    )
+                                }
                             }
                         }
 
                         Text(
                             text = lifeString,
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Display,
+                                fontFamily = InkstoneFonts.Numerals,
                                 fontWeight = FontWeight.Black,
                                 fontSize = lifeFontSize,
                                 lineHeight = lifeFontSize * 0.92f,
@@ -286,21 +305,22 @@ fun PlayerTile(
 
                         Spacer(modifier = Modifier.height(statusTopSpacer))
 
-                        // Status slot below life total: pending delta takes priority, then First Player, then Lethal flag
+                        // M3 pill status slot below life total: pending delta > First Player > Lethal
                         val hasDelta = player.pendingDelta != 0
                         when {
                             hasDelta -> {
                                 val deltaText = if (player.pendingDelta > 0) "+${player.pendingDelta}" else "${player.pendingDelta}"
-                                Box(
-                                    modifier = Modifier
-                                        .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 10.dp, vertical = 2.dp),
-                                    contentAlignment = Alignment.Center,
+                                Surface(
+                                    shape = CircleShape,
+                                    color = pillBg,
+                                    contentColor = pillFg,
+                                    shadowElevation = 0.dp,
                                 ) {
                                     Text(
                                         text = deltaText,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Display,
+                                            fontFamily = InkstoneFonts.Numerals,
                                             fontWeight = FontWeight.Black,
                                             fontSize = deltaFontSize,
                                             fontFeatureSettings = "tnum",
@@ -312,25 +332,26 @@ fun PlayerTile(
                             }
 
                             isFirstPlayer -> {
-                                Box(
-                                    modifier = Modifier
-                                        .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                        .clickable(
-                                            interactionSource = firstPlayerInteraction,
-                                            indication = null,
-                                            onClick = onDismissFirstPlayer,
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                                    contentAlignment = Alignment.Center,
+                                Surface(
+                                    modifier = Modifier.clickable(
+                                        interactionSource = firstPlayerInteraction,
+                                        indication = null,
+                                        onClick = onDismissFirstPlayer,
+                                    ),
+                                    shape = CircleShape,
+                                    color = pillBg,
+                                    contentColor = pillFg,
+                                    shadowElevation = 0.dp,
                                 ) {
                                     Text(
-                                        text = "GOES FIRST",
+                                        text = "Goes first",
                                         maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Heading,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = InkstoneFonts.Ui,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = statusLabelFontSize,
-                                            letterSpacing = 1.2.sp,
+                                            letterSpacing = 0.3.sp,
                                             color = pillFg,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
@@ -340,24 +361,25 @@ fun PlayerTile(
 
                             player.isLethal -> {
                                 val lethalLabel = when {
-                                    player.isLethalLife && player.hasLethalCommanderDamage -> "LETHAL · LIFE & CMD"
-                                    player.hasLethalCommanderDamage -> "LETHAL · 21+ CMD"
-                                    else -> "LETHAL · 0 LIFE"
+                                    player.isLethalLife && player.hasLethalCommanderDamage -> "Lethal · Life & Cmd"
+                                    player.hasLethalCommanderDamage -> "Lethal · 21+ Cmd"
+                                    else -> "Lethal · 0 Life"
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .background(pillBg, shape = RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                                    contentAlignment = Alignment.Center,
+                                Surface(
+                                    shape = CircleShape,
+                                    color = pillBg,
+                                    contentColor = pillFg,
+                                    shadowElevation = 0.dp,
                                 ) {
                                     Text(
                                         text = lethalLabel,
                                         maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Heading,
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = InkstoneFonts.Ui,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = statusLabelFontSize,
-                                            letterSpacing = 1.sp,
+                                            letterSpacing = 0.2.sp,
                                             color = pillFg,
                                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                                         ),
@@ -368,13 +390,13 @@ fun PlayerTile(
                             else -> {
                                 // Reserve steady vertical height so the life numeral never jumps
                                 Box(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = " ",
                                         style = TextStyle(
-                                            fontFamily = InkstoneFonts.Display,
+                                            fontFamily = InkstoneFonts.Numerals,
                                             fontWeight = FontWeight.Black,
                                             fontSize = deltaFontSize,
                                             color = tileFg,
@@ -386,14 +408,13 @@ fun PlayerTile(
                         }
                     }
 
-                    // Visual - / + indicators aligned to the life region; framed as crisp chips
+                    // Visual - / + indicators aligned to the life region; framed in M3 circular chips
                     // over the hatch on wide tiles, or seated inside the unified plate on narrow tiles.
                     val showSymbolChips = player.isLethal && !isNarrowTile
-                    val symbolChipShape = RoundedCornerShape(4.dp)
                     val symbolChipModifier = if (showSymbolChips) {
                         Modifier
-                            .background(tileBg, shape = symbolChipShape)
-                            .border(width = 2.dp, color = tileFg, shape = symbolChipShape)
+                            .background(tileBg, shape = CircleShape)
+                            .border(width = InkstoneDimens.CardBorderWidth, color = tileFg, shape = CircleShape)
                     } else {
                         Modifier
                     }
@@ -401,16 +422,16 @@ fun PlayerTile(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
-                            .padding(start = 9.dp)
+                            .padding(start = 10.dp)
                             .then(symbolChipModifier)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "−",
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Display,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = symbolFontSize,
                                 color = tileFg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -421,16 +442,16 @@ fun PlayerTile(
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 9.dp)
+                            .padding(end = 10.dp)
                             .then(symbolChipModifier)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = "+",
                             style = TextStyle(
-                                fontFamily = InkstoneFonts.Display,
-                                fontWeight = FontWeight.Black,
+                                fontFamily = InkstoneFonts.Ui,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = symbolFontSize,
                                 color = tileFg,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -439,19 +460,23 @@ fun PlayerTile(
                     }
                 }
 
-                // Stark monochrome commander damage badges (only shown when non-zero):
-                // Leading crossed-swords icon + split-pill seat number & damage chips (e.g. [P2|7])
+                // M3 split-pill commander damage badges (only shown when non-zero):
+                // Leading crossed-swords mark + pill chips (e.g. (P2 | 7))
                 if (hasCmdDamage) {
-                    val trayShape = RoundedCornerShape(6.dp)
-                    val trayVerticalPad = if (isTightCenter) 3.dp else 4.dp
+                    val trayShape = MaterialTheme.shapes.small
+                    val trayVerticalPad = if (isTightCenter) 3.dp else 5.dp
                     Row(
                         modifier = Modifier
-                            .padding(top = 2.dp, bottom = 5.dp, start = 12.dp, end = 12.dp)
+                            .padding(top = 2.dp, bottom = 6.dp, start = 12.dp, end = 12.dp)
                             .then(
                                 if (player.isLethal) {
                                     Modifier
                                         .background(tileBg, shape = trayShape)
-                                        .border(width = 2.dp, color = tileFg, shape = trayShape)
+                                        .border(
+                                            width = InkstoneDimens.CardBorderWidth,
+                                            color = tileFg,
+                                            shape = trayShape,
+                                        )
                                 } else {
                                     Modifier
                                 },
@@ -461,7 +486,7 @@ fun PlayerTile(
                                 indication = null,
                                 onClick = onOpenCommanderDamage,
                             )
-                            .padding(horizontal = 8.dp, vertical = trayVerticalPad),
+                            .padding(horizontal = 10.dp, vertical = trayVerticalPad),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     ) {
@@ -482,33 +507,33 @@ fun PlayerTile(
                                 }
                                 val damageLabel = if (isLethal) "$damage!" else damage.toString()
                                 val invertChip = isLethal xor isFirstPlayer
-                                val tagBg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
-                                val tagFg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
-                                val numBg = if (invertChip) EInkPalette.Ink else EInkPalette.Paper
-                                val numFg = if (invertChip) EInkPalette.Paper else EInkPalette.Ink
-                                val chipShape = RoundedCornerShape(4.dp)
+                                val tagBg = if (invertChip) colorScheme.surface else colorScheme.inverseSurface
+                                val tagFg = if (invertChip) colorScheme.onSurface else colorScheme.inverseOnSurface
+                                val numBg = if (invertChip) colorScheme.inverseSurface else colorScheme.surface
+                                val numFg = if (invertChip) colorScheme.inverseOnSurface else colorScheme.onSurface
+                                val chipShape = CircleShape
 
                                 Row(
                                     modifier = Modifier
                                         .height(IntrinsicSize.Min)
                                         .clip(chipShape)
-                                        .border(2.dp, tileFg, shape = chipShape),
+                                        .border(InkstoneDimens.CardBorderWidth, tileFg, shape = chipShape),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .background(tagBg)
-                                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                                            .padding(start = 8.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = seatTag,
                                             style = TextStyle(
-                                                fontFamily = InkstoneFonts.Heading,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                fontFamily = InkstoneFonts.Ui,
+                                                fontWeight = FontWeight.Bold,
                                                 fontSize = cmdBadgeTagFontSize,
-                                                letterSpacing = 0.5.sp,
+                                                letterSpacing = 0.3.sp,
                                                 color = tagFg,
                                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                             ),
@@ -518,13 +543,13 @@ fun PlayerTile(
                                         modifier = Modifier
                                             .fillMaxHeight()
                                             .background(numBg)
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(start = 7.dp, end = 9.dp, top = 4.dp, bottom = 4.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
                                             text = damageLabel,
                                             style = TextStyle(
-                                                fontFamily = InkstoneFonts.Display,
+                                                fontFamily = InkstoneFonts.Numerals,
                                                 fontWeight = FontWeight.Black,
                                                 fontSize = cmdBadgeFontSize,
                                                 fontFeatureSettings = "tnum",
@@ -592,13 +617,13 @@ internal fun CommanderDamageMark(
 }
 
 /**
- * Crisp 1-bit 45° diagonal hatching across the full tile to mark an eliminated seat.
+ * Crisp 1-bit 45° diagonal hatching across the full card to mark an eliminated seat.
  * Uses 3dp strokes on a 15dp axis step (~10.6dp perpendicular pitch, ~28% ink coverage)
  * so dead seats stand out across the table without reading as solid black like First Player.
  */
 @Composable
 private fun LethalHatchPattern(
-    color: Color = EInkPalette.Ink,
+    color: Color,
     modifier: Modifier = Modifier,
 ) {
     Canvas(modifier = modifier.clipToBounds()) {
@@ -609,7 +634,7 @@ private fun LethalHatchPattern(
         val maxD = w + h
 
         // Draw lines along x + y = d extending past the bounds so clipToBounds()
-        // yields flush, gap-free edges along every side of the tile.
+        // yields flush, gap-free edges along every side of the card.
         var d = step / 2f
         while (d < maxD) {
             val sx = (d - h).coerceAtLeast(0f)
@@ -629,7 +654,7 @@ private fun LethalHatchPattern(
 
 /**
  * Rotates both layout measurement bounds and drawing for 90° / 270° seats so that
- * rotated player tiles measure cleanly against their effective width and height.
+ * rotated player cards measure cleanly against their effective width and height.
  */
 internal fun Modifier.rotateLayout(rotation: SeatRotation): Modifier = when (rotation) {
     SeatRotation.DEG_0 -> this
